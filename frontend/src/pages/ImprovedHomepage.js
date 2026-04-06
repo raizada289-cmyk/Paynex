@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Shield, CheckCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getUser } from '../utils/storage';
-import { generateRecentWithdrawals } from '../utils/mockData';
+import { generateRecentWithdrawals, getWeightedMethod } from '../utils/mockData';
 
 const RATES = {
   UPI: 106,
@@ -56,7 +56,7 @@ const ImprovedHomepage = () => {
     return {
       ...base,
       amount: getRandomAmount(),
-      method: Math.random() > 0.5 ? 'UPI' : 'CDM',
+      method: getWeightedMethod(),
       _uid: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
     };
   }, []);
@@ -266,7 +266,11 @@ const ImprovedHomepage = () => {
                         </td>
                         <td className="px-6 py-4">
                           <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
-                            withdrawal.method === 'UPI' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'
+                            withdrawal.method === 'UPI'
+                              ? 'bg-blue-500/20 text-blue-400'
+                              : withdrawal.method === 'IMPS'
+                              ? 'bg-emerald-500/20 text-emerald-400'
+                              : 'bg-purple-500/20 text-purple-400'
                           }`}>
                             {withdrawal.method}
                           </span>

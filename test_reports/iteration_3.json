@@ -1,0 +1,113 @@
+{
+  "summary": "Frontend-only testing completed for Paynex USDT-to-INR new features: withdrawal method distribution (UPI/IMPS/CDM), multi-step registration, login error UI, and forgot password flow. All 13 test cases passed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    ".screenshots/withdrawal_methods.png",
+    ".screenshots/register_step1_captcha_error.png",
+    ".screenshots/register_step2_otp.png",
+    ".screenshots/register_step3_password.png",
+    ".screenshots/register_complete.png",
+    ".screenshots/login_empty_error.png",
+    ".screenshots/login_short_password_error.png",
+    ".screenshots/login_success.png",
+    ".screenshots/forgot_step1.png",
+    ".screenshots/forgot_step2_otp.png",
+    ".screenshots/forgot_step3_password.png",
+    ".screenshots/forgot_success.png",
+    ".screenshots/forgot_redirect.png"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend-only app)", "frontend": "100%"},
+  "test_credentials": "Any email/password works (mock auth). Used test@test.com / password",
+  "seed_data_creation": "None - app uses localStorage",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "This is a frontend-only app using localStorage for all data persistence. Auth is mocked - any email/password combination works. All new features tested: (1) Withdrawal table shows UPI/IMPS/CDM with weighted distribution 50/35/15, (2) Multi-step registration with CAPTCHA validation, (3) Login error UI with shake animation and red borders, (4) Forgot password 3-step flow with success screen and redirect.",
+  "tests_executed": {
+    "test_1_withdrawal_table_shows_all_methods": "PASSED - Table shows UPI, IMPS, and CDM methods (all three present)",
+    "test_2_imps_badge_emerald_styling": "PASSED - IMPS badge has bg-emerald-500/20 text-emerald-400 (green styling)",
+    "test_3_upi_badge_blue_styling": "PASSED - UPI badge has bg-blue-500/20 text-blue-400 (blue styling)",
+    "test_4_cdm_badge_purple_styling": "PASSED - CDM badge has bg-purple-500/20 text-purple-400 (purple styling)",
+    "test_5_registration_step1_captcha_error": "PASSED - Shows 'Please complete the CAPTCHA' error when CAPTCHA unchecked",
+    "test_6_registration_step1_to_step2": "PASSED - Progress indicator updates, OTP input with 6 boxes appears, shows email, timer starts (60s)",
+    "test_7_registration_step2_to_step3": "PASSED - Password and Confirm Password fields appear, green 'Create Account' button visible",
+    "test_8_registration_step3_completes": "PASSED - Registration completes and redirects to dashboard",
+    "test_9_login_error_ui": "PASSED - Shows error with red borders and 'Invalid email or password' message for short password",
+    "test_10_login_forgot_password_link": "PASSED - 'Forgot Password?' link navigates to /forgot-password",
+    "test_11_forgot_password_step1": "PASSED - Email input + 'Send Reset Code' button present",
+    "test_12_forgot_password_step2": "PASSED - OTP input with 6 boxes, resend timer (59s), email displayed",
+    "test_13_forgot_password_step3_success": "PASSED - New Password + Confirm fields, success screen shows 'Password Reset!', redirects to login"
+  },
+  "feature_verification": {
+    "withdrawal_method_distribution": {
+      "UPI": "50% - blue badge (bg-blue-500/20 text-blue-400)",
+      "IMPS": "35% - emerald/green badge (bg-emerald-500/20 text-emerald-400)",
+      "CDM": "15% - purple badge (bg-purple-500/20 text-purple-400)",
+      "verified": true
+    },
+    "multi_step_registration": {
+      "step1": "Name + Email + CAPTCHA checkbox with validation",
+      "step2": "OTP input (6 boxes) with email display and 60s timer",
+      "step3": "Password + Confirm Password with green 'Create Account' button",
+      "redirect": "Dashboard on completion",
+      "verified": true
+    },
+    "login_error_ui": {
+      "shake_animation": "Form shakes on error (framer-motion)",
+      "red_borders": "Input fields get border-2 border-red-500/70 on error",
+      "error_message": "Shows in red box with AlertCircle icon",
+      "forgot_password_link": "Links to /forgot-password",
+      "verified": true
+    },
+    "forgot_password_flow": {
+      "step1": "Email input + 'Send Reset Code' button",
+      "step2": "OTP input (6 boxes) with resend timer",
+      "step3": "New Password + Confirm Password with green 'Reset Password' button",
+      "success_screen": "Shows 'Password Reset!' with checkmark and redirect spinner",
+      "redirect": "Login page after 2 seconds",
+      "verified": true
+    }
+  },
+  "data_testids_verified": [
+    "improved-homepage",
+    "register-page",
+    "register-name-input",
+    "register-email-input",
+    "register-captcha",
+    "register-step1-submit",
+    "register-otp-input-0 through register-otp-input-5",
+    "register-step2-submit",
+    "register-password-input",
+    "register-confirm-password-input",
+    "register-submit-button",
+    "register-step-indicator-1/2/3",
+    "login-page",
+    "login-email-input",
+    "login-password-input",
+    "login-submit-button",
+    "login-error",
+    "login-forgot-password-link",
+    "forgot-password-page",
+    "forgot-email-input",
+    "forgot-send-otp",
+    "forgot-otp-input-0 through forgot-otp-input-5",
+    "forgot-verify-otp",
+    "forgot-new-password",
+    "forgot-confirm-password",
+    "forgot-reset-submit"
+  ],
+  "mocked_apis": {
+    "has_mocked_apis": true,
+    "mocked_apis_list": ["All auth, deposits, withdrawals, balance, OTP verification mocked via localStorage"]
+  }
+}

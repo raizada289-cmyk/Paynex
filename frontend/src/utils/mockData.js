@@ -1,4 +1,11 @@
 // Mock data for recent withdrawals
+const getWeightedMethod = () => {
+  const roll = Math.random();
+  if (roll < 0.50) return 'UPI';
+  if (roll < 0.85) return 'IMPS';
+  return 'CDM';
+};
+
 export const generateRecentWithdrawals = () => {
   const indianNames = [
     'Rahul Kumar', 'Priya Sharma', 'Amit Patel', 'Sneha Singh', 'Vikram Rao',
@@ -13,7 +20,6 @@ export const generateRecentWithdrawals = () => {
     'Sonali Bose', 'Abhishek Jha', 'Ritika Tiwari', 'Sandeep Naik', 'Bhavya Menon'
   ];
 
-  const methods = ['UPI', 'CDM'];
   const withdrawals = [];
 
   for (let i = 0; i < 50; i++) {
@@ -21,13 +27,15 @@ export const generateRecentWithdrawals = () => {
       id: i + 1,
       name: indianNames[i],
       amount: Math.floor(Math.random() * (50000 - 2000 + 1)) + 2000,
-      method: methods[Math.floor(Math.random() * methods.length)],
+      method: getWeightedMethod(),
       status: 'Completed'
     });
   }
 
   return withdrawals;
 };
+
+export { getWeightedMethod };
 
 // Crypto rates data
 export const cryptoRates = [
@@ -47,7 +55,7 @@ export const cryptoRates = [
 export const trustStats = [
   { label: 'Daily Volume', value: '₹25,00,000+' },
   { label: 'Active Users', value: '1,200+' },
-  { label: 'Transactions Completed', value: '5,000+' },
+  { label: 'Transactions Completed', value: '9,000+' },
   { label: 'Years Experience', value: '2+' }
 ];
 

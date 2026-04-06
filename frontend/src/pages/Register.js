@@ -1,19 +1,104 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, Link } from 'react-router-dom';
-import { Mail, Lock, ArrowRight, User } from 'lucide-react';
+import { Mail, Lock, ArrowRight, User, ShieldCheck, KeyRound, CheckSquare } from 'lucide-react';
 import { saveUser, generateUserId } from '../utils/storage';
+
+const OTP_LENGTH = 6;
+
+const OtpInput = ({ value, onChange }) => {
+  const inputsRef = useRef([]);
+
+  const handleChange = (idx, char) => {
+    if (!/^\d?$/.test(char)) return;
+    const next = [...value];
+    next[idx] = char;
+    onChange(next);
+    if (char && idx < OTP_LENGTH - 1) {
+      inputsRef.current[idx + 1]?.focus();
+    }
+  };
+
+  const handleKeyDown = (idx, e) => {
+    if (e.key === 'Backspace' && !value[idx] && idx > 0) {
+      inputsRef.current[idx - 1]?.focus();
+    }
+  };
+
+  const handlePaste = (e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH);
+    const next = Array(OTP_LENGTH).fill('');
+    pasted.split('').forEach((c, i) => { next[i] = c; });
+    onChange(next);
+    const focusIdx = Math.min(pasted.length, OTP_LENGTH - 1);
+    inputsRef.current[focusIdx]?.focus();
+  };
+
+  return (
+    <div className="flex gap-3 justify-center" onPaste={handlePaste}>
+      {Array.from({ length: OTP_LENGTH }).map((_, i) => (
+        <input
+          key={i}
+          ref={el => inputsRef.current[i] = el}
+          type="text"
+          inputMode="numeric"
+          maxLength={1}
+          value={value[i] || ''}
+          onChange={e => handleChange(i, e.target.value)}
+          onKeyDown={e => handleKeyDown(i, e)}
+          data-testid={`register-otp-input-${i}`}
+          className="w-12 h-14 text-center text-2xl font-bold bg-slate-950 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+          style={{ fontFamily: 'JetBrains Mono, monospace' }}
+        />
+      ))}
+    </div>
+  );
+};
 
 const Register = () => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [step, setStep] = useState(1);
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [captchaChecked, setCaptchaChecked] = useState(false);
+  const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(''));
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [otpTimer, setOtpTimer] = useState(0);
+  const [otpSent, setOtpSent] = useState(false);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    if (otpTimer <= 0) return;
+    const t = setTimeout(() => setOtpTimer(prev => prev - 1), 1000);
+    return () => clearTimeout(t);
+  }, [otpTimer]);
+
+  const handleStep1 = (e) => {
     e.preventDefault();
-    
-    // Accept any registration
+    setError('');
+    if (!name.trim()) { setError('Please enter your name'); return; }
+    if (!email.trim()) { setError('Please enter your email'); return; }
+    if (!captchaChecked) { setError('Please complete the CAPTCHA'); return; }
+    setOtpSent(true);
+    setOtpTimer(60);
+    setStep(2);
+  };
+
+  const handleStep2 = (e) => {
+    e.preventDefault();
+    setError('');
+    const code = otp.join('');
+    if (code.length < OTP_LENGTH) { setError('Please enter the full 6-digit OTP'); return; }
+    setStep(3);
+  };
+
+  const handleStep3 = (e) => {
+    e.preventDefault();
+    setError('');
+    if (password.length < 6) { setError('Password must be at least 6 characters'); return; }
+    if (password !== confirmPassword) { setError('Passwords do not match'); return; }
     const userId = generateUserId();
     const user = {
       email,
@@ -26,8 +111,20 @@ const Register = () => {
     navigate('/dashboard');
   };
 
+  const resendOtp = () => {
+    if (otpTimer > 0) return;
+    setOtp(Array(OTP_LENGTH).fill(''));
+    setOtpTimer(60);
+  };
+
+  const stepVariants = {
+    initial: { opacity: 0, x: 30 },
+    animate: { opacity: 1, x: 0 },
+    exit: { opacity: 0, x: -30 }
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" data-testid="register-page">
+    <div className="min-h-screen flex items-center justify-center px-4 py-12" data-testid="register-page">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -35,88 +132,232 @@ const Register = () => {
       >
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
           {/* Logo */}
-          <div className="flex justify-center mb-6">
-            <img 
-              src="/paynex-logo.png" 
-              alt="Paynex Logo" 
-              className="h-20 w-20 object-contain"
-            />
+          <div className="flex justify-center mb-5">
+            <img src="/paynex-logo.png" alt="Paynex Logo" className="h-16 w-16 object-contain" />
           </div>
-          
-          <div className="text-center mb-8">
-            <h2
-              className="text-3xl font-bold text-white mb-2"
-              style={{ fontFamily: 'Outfit, sans-serif' }}
-              data-testid="register-heading"
-            >
+
+          <div className="text-center mb-6">
+            <h2 className="text-2xl font-bold text-white mb-1" style={{ fontFamily: 'Outfit, sans-serif' }} data-testid="register-heading">
               Create Account
             </h2>
-            <p className="text-slate-400">Join Paynex today</p>
+            <p className="text-slate-400 text-sm">Join Paynex today</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <label className="block text-slate-300 mb-2 text-sm font-medium">Name</label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
-                <input
-                  data-testid="register-name-input"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  placeholder="Enter your name"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
-                />
+          {/* Progress Steps */}
+          <div className="flex items-center justify-center gap-2 mb-8">
+            {[1, 2, 3].map(s => (
+              <div key={s} className="flex items-center gap-2">
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                  step >= s ? 'bg-blue-500 text-white' : 'bg-slate-800 text-slate-500'
+                }`} data-testid={`register-step-indicator-${s}`}>
+                  {step > s ? <CheckSquare size={14} /> : s}
+                </div>
+                {s < 3 && <div className={`w-8 h-0.5 transition-all ${step > s ? 'bg-blue-500' : 'bg-slate-800'}`} />}
               </div>
-            </div>
+            ))}
+          </div>
 
-            <div>
-              <label className="block text-slate-300 mb-2 text-sm font-medium">Email</label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
-                <input
-                  data-testid="register-email-input"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  placeholder="Enter your email"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
-                />
-              </div>
-            </div>
+          <AnimatePresence mode="wait">
+            {/* Step 1: Name + Email + CAPTCHA */}
+            {step === 1 && (
+              <motion.form key="step1" variants={stepVariants} initial="initial" animate="animate" exit="exit" onSubmit={handleStep1} className="space-y-5">
+                <div>
+                  <label className="block text-slate-300 mb-2 text-sm font-medium">Full Name</label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
+                    <input
+                      data-testid="register-name-input"
+                      type="text"
+                      value={name}
+                      onChange={e => setName(e.target.value)}
+                      placeholder="Enter your full name"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                    />
+                  </div>
+                </div>
 
-            <div>
-              <label className="block text-slate-300 mb-2 text-sm font-medium">Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
-                <input
-                  data-testid="register-password-input"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  placeholder="Create a password"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
-                />
-              </div>
-            </div>
+                <div>
+                  <label className="block text-slate-300 mb-2 text-sm font-medium">Email Address</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
+                    <input
+                      data-testid="register-email-input"
+                      type="email"
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                      placeholder="Enter your email"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                    />
+                  </div>
+                </div>
 
-            <button
-              data-testid="register-submit-button"
-              type="submit"
-              className="w-full bg-blue-500 hover:bg-blue-600 text-white py-3 rounded-lg font-semibold transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2"
-            >
-              Create Account
-              <ArrowRight size={20} />
-            </button>
-          </form>
+                {/* CAPTCHA Checkbox */}
+                <div
+                  className={`flex items-center gap-3 p-4 rounded-lg border cursor-pointer transition-all ${
+                    captchaChecked
+                      ? 'bg-blue-500/10 border-blue-500/50'
+                      : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                  }`}
+                  onClick={() => setCaptchaChecked(!captchaChecked)}
+                  data-testid="register-captcha"
+                >
+                  <div className={`w-6 h-6 rounded border-2 flex items-center justify-center transition-all ${
+                    captchaChecked ? 'bg-blue-500 border-blue-500' : 'border-slate-600'
+                  }`}>
+                    {captchaChecked && <CheckSquare size={14} className="text-white" />}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck size={16} className="text-slate-400" />
+                    <span className="text-slate-300 text-sm">I'm not a robot</span>
+                  </div>
+                  <div className="ml-auto">
+                    <div className="w-8 h-8 bg-slate-800 rounded flex items-center justify-center">
+                      <ShieldCheck size={14} className="text-slate-500" />
+                    </div>
+                  </div>
+                </div>
+
+                {error && (
+                  <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-red-400 text-sm text-center" data-testid="register-error">
+                    {error}
+                  </motion.p>
+                )}
+
+                <button
+                  data-testid="register-step1-submit"
+                  type="submit"
+                  className="w-full bg-blue-500 hover:bg-blue-600 text-white py-3 rounded-lg font-semibold transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2"
+                >
+                  Continue
+                  <ArrowRight size={18} />
+                </button>
+              </motion.form>
+            )}
+
+            {/* Step 2: OTP Verification */}
+            {step === 2 && (
+              <motion.form key="step2" variants={stepVariants} initial="initial" animate="animate" exit="exit" onSubmit={handleStep2} className="space-y-5">
+                <div className="text-center mb-2">
+                  <div className="bg-blue-500/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <KeyRound className="text-blue-400" size={24} />
+                  </div>
+                  <h3 className="text-white font-semibold text-lg mb-1">Verify Your Email</h3>
+                  <p className="text-slate-400 text-sm">
+                    We've sent a 6-digit code to<br />
+                    <span className="text-blue-400 font-medium">{email}</span>
+                  </p>
+                </div>
+
+                <OtpInput value={otp} onChange={setOtp} />
+
+                <div className="text-center">
+                  {otpTimer > 0 ? (
+                    <p className="text-slate-500 text-sm">Resend code in <span className="text-blue-400 font-medium">{otpTimer}s</span></p>
+                  ) : (
+                    <button type="button" onClick={resendOtp} className="text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors" data-testid="register-resend-otp">
+                      Resend Code
+                    </button>
+                  )}
+                </div>
+
+                {error && (
+                  <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-red-400 text-sm text-center" data-testid="register-error">
+                    {error}
+                  </motion.p>
+                )}
+
+                <button
+                  data-testid="register-step2-submit"
+                  type="submit"
+                  className="w-full bg-blue-500 hover:bg-blue-600 text-white py-3 rounded-lg font-semibold transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2"
+                >
+                  Verify & Continue
+                  <ArrowRight size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setStep(1); setError(''); }}
+                  className="w-full text-slate-400 hover:text-white text-sm transition-colors"
+                  data-testid="register-back-step1"
+                >
+                  ← Back to Details
+                </button>
+              </motion.form>
+            )}
+
+            {/* Step 3: Set Password */}
+            {step === 3 && (
+              <motion.form key="step3" variants={stepVariants} initial="initial" animate="animate" exit="exit" onSubmit={handleStep3} className="space-y-5">
+                <div className="text-center mb-2">
+                  <div className="bg-green-500/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <Lock className="text-green-400" size={24} />
+                  </div>
+                  <h3 className="text-white font-semibold text-lg mb-1">Set Your Password</h3>
+                  <p className="text-slate-400 text-sm">Create a secure password for your account</p>
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 mb-2 text-sm font-medium">Password</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
+                    <input
+                      data-testid="register-password-input"
+                      type="password"
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      placeholder="Min 6 characters"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 mb-2 text-sm font-medium">Confirm Password</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
+                    <input
+                      data-testid="register-confirm-password-input"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={e => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter your password"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-red-400 text-sm text-center" data-testid="register-error">
+                    {error}
+                  </motion.p>
+                )}
+
+                <button
+                  data-testid="register-submit-button"
+                  type="submit"
+                  className="w-full bg-green-500 hover:bg-green-600 text-white py-3 rounded-lg font-semibold transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2"
+                >
+                  Create Account
+                  <ArrowRight size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setStep(2); setError(''); }}
+                  className="w-full text-slate-400 hover:text-white text-sm transition-colors"
+                  data-testid="register-back-step2"
+                >
+                  ← Back
+                </button>
+              </motion.form>
+            )}
+          </AnimatePresence>
 
           <div className="mt-6 text-center">
             <p className="text-slate-400 text-sm">
               Already have an account?{' '}
-              <Link to="/login" className="text-blue-500 hover:text-blue-400" data-testid="register-login-link">
+              <Link to="/login" className="text-blue-500 hover:text-blue-400 font-medium" data-testid="register-login-link">
                 Login here
               </Link>
             </p>
