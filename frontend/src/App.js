@@ -6,18 +6,18 @@ import Footer from './components/Footer';
 import DraggableChat from './components/DraggableChat';
 import MobileBottomNav from './components/MobileBottomNav';
 import { ToastProvider } from './components/ToastProvider';
-import SimpleHomepage from './pages/SimpleHomepage';
+import ImprovedHomepage from './pages/ImprovedHomepage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
-import AdvancedDeposit from './pages/AdvancedDeposit';
-import Withdraw from './pages/Withdraw';
+import RedesignedDeposit from './pages/RedesignedDeposit';
+import ImprovedWithdraw from './pages/ImprovedWithdraw';
 import Profile from './pages/Profile';
 import { getUser } from './utils/storage';
 
 const ProtectedRoute = ({ children }) => {
   const user = getUser();
-  return user ? children : <Navigate to="/login" />;
+  return user ? children : <Navigate to="/login" replace />;
 };
 
 function App() {
@@ -27,7 +27,7 @@ function App() {
         <ToastProvider>
           <SimpleNavbar />
           <Routes>
-            <Route path="/" element={<SimpleHomepage />} />
+            <Route path="/" element={<ImprovedHomepage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route
@@ -42,7 +42,7 @@ function App() {
               path="/deposit"
               element={
                 <ProtectedRoute>
-                  <AdvancedDeposit />
+                  <RedesignedDeposit />
                 </ProtectedRoute>
               }
             />
@@ -50,7 +50,7 @@ function App() {
               path="/withdraw"
               element={
                 <ProtectedRoute>
-                  <Withdraw />
+                  <ImprovedWithdraw />
                 </ProtectedRoute>
               }
             />
