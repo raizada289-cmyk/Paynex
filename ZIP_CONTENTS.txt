@@ -1,0 +1,99 @@
+PAYNEX COMPLETE PROJECT - FILE STRUCTURE
+=========================================
+
+📦 paynex-complete-project.zip (97 KB)
+
+📄 Documentation Files:
+  ├── PAYNEX_README.md          - Complete project documentation
+  ├── QUICKSTART.md             - Quick start guide
+  ├── install.sh                - Auto-installation script
+  └── design_guidelines.json    - UI/UX design system
+
+💻 Frontend (React Application):
+  ├── frontend/
+  │   ├── src/
+  │   │   ├── components/
+  │   │   │   ├── ui/                    - Shadcn UI components (50+ files)
+  │   │   │   ├── AboutSupport.js        - About and support sections
+  │   │   │   ├── FeaturesSection.js     - Features showcase
+  │   │   │   ├── FloatingChat.js        - Live chat widget
+  │   │   │   ├── Footer.js              - Footer component
+  │   │   │   ├── HeroSection.js         - Homepage hero
+  │   │   │   ├── Navbar.js              - Navigation bar
+  │   │   │   ├── RateSection.js         - Exchange rates display
+  │   │   │   ├── RecentWithdrawalsTable.js - Recent transactions table
+  │   │   │   ├── ScrollingRateBar.js    - Scrolling crypto rates
+  │   │   │   ├── ToastProvider.js       - Toast notifications system
+  │   │   │   └── TransactionModal.js    - Transaction details modal
+  │   │   │
+  │   │   ├── pages/
+  │   │   │   ├── Dashboard.js           - Main dashboard
+  │   │   │   ├── Deposit.js             - USDT deposit page
+  │   │   │   ├── Homepage.js            - Landing page
+  │   │   │   ├── Login.js               - Login page
+  │   │   │   ├── Profile.js             - User profile
+  │   │   │   ├── Register.js            - Registration page
+  │   │   │   └── Withdraw.js            - INR withdrawal page
+  │   │   │
+  │   │   ├── utils/
+  │   │   │   ├── mockData.js            - Mock data generators
+  │   │   │   ├── referralSystem.js      - Referral rewards logic
+  │   │   │   ├── storage.js             - localStorage operations
+  │   │   │   └── transactionSimulator.js - Auto status updates
+  │   │   │
+  │   │   ├── hooks/
+  │   │   │   └── use-toast.js           - Toast hook
+  │   │   │
+  │   │   ├── lib/
+  │   │   │   └── utils.js               - Utility functions
+  │   │   │
+  │   │   ├── App.js                     - Main application
+  │   │   ├── App.css                    - Global styles
+  │   │   ├── index.js                   - Entry point
+  │   │   └── index.css                  - Tailwind CSS imports
+  │   │
+  │   ├── public/
+  │   │   └── index.html                 - HTML template
+  │   │
+  │   ├── package.json                   - Dependencies & scripts
+  │   ├── tailwind.config.js             - Tailwind configuration
+  │   ├── postcss.config.js              - PostCSS config
+  │   ├── craco.config.js                - CRACO config
+  │   └── .env.example                   - Environment variables template
+
+🔧 Backend (FastAPI - Optional):
+  └── backend/
+      ├── server.py                      - FastAPI application
+      ├── requirements.txt               - Python dependencies
+      └── .env.example                   - Backend env template
+
+📊 Total Files: 100+
+📦 Total Size: 97 KB (compressed)
+
+🎯 Key Features Included:
+  ✅ Complete React application source code
+  ✅ All UI components (Shadcn UI)
+  ✅ Transaction simulation system
+  ✅ Referral rewards system
+  ✅ Toast notification system
+  ✅ Transaction detail modals
+  ✅ LocalStorage persistence
+  ✅ Responsive design (mobile + desktop)
+  ✅ Dark theme with animations
+  ✅ Installation scripts
+  ✅ Complete documentation
+
+🚀 Quick Start:
+  1. Extract ZIP file
+  2. Run: chmod +x install.sh && ./install.sh
+  3. Run: cd frontend && yarn start
+  4. Open: http://localhost:3000
+
+📝 Documentation:
+  - PAYNEX_README.md: Full documentation
+  - QUICKSTART.md: Quick start guide
+  - design_guidelines.json: Design system specs
+
+⚠️ Note: This is a DEMO application for demonstration purposes only.
+         No real cryptocurrency transactions are performed.
+         All data is stored in browser localStorage.
