@@ -12,6 +12,7 @@ import Dashboard from './pages/Dashboard';
 import Deposit from './pages/Deposit';
 import Withdraw from './pages/Withdraw';
 import Profile from './pages/Profile';
+import DownloadPage from './pages/DownloadPage';
 import { getUser } from './utils/storage';
 
 const ProtectedRoute = ({ children }) => {
@@ -29,6 +30,7 @@ function App() {
             <Route path="/" element={<Homepage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/download" element={<DownloadPage />} />
             <Route
               path="/dashboard"
               element={
