@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Copy, CheckCircle, AlertCircle } from 'lucide-react';
 import QRCode from 'qrcode.react';
 import { getUser, addDeposit } from '../utils/storage';
+import { useToast } from '../components/ToastProvider';
 
 const WALLET_ADDRESS = 'TUFfhYjmtYyCvBfWvKDASapDZEVkyTfP7T';
 const QR_IMAGE_URL = 'https://customer-assets.emergentagent.com/job_usdt-to-inr-1/artifacts/6b8txppn_WhatsApp%20Image%202026-04-06%20at%2015.09.23.jpeg';
@@ -11,6 +12,7 @@ const QR_IMAGE_URL = 'https://customer-assets.emergentagent.com/job_usdt-to-inr-
 const Deposit = () => {
   const navigate = useNavigate();
   const user = getUser();
+  const toast = useToast();
   const [amount, setAmount] = useState('');
   const [txid, setTxid] = useState('');
   const [copied, setCopied] = useState(false);
@@ -27,12 +29,14 @@ const Deposit = () => {
   const handleCopy = () => {
     navigator.clipboard.writeText(WALLET_ADDRESS);
     setCopied(true);
+    toast.success('Wallet address copied to clipboard!');
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     addDeposit({ amount: parseFloat(amount), txid });
+    toast.success('Deposit request received! Processing within 5-10 minutes.');
     setShowSuccess(true);
     setTimeout(() => {
       navigate('/dashboard');

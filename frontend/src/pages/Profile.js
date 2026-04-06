@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { User, Mail, Calendar, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Clock } from 'lucide-react';
+import { User, Mail, Calendar, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Clock, Eye, Users } from 'lucide-react';
 import { getUser, getReferralCode, generateReferralCode, getDeposits, getWithdrawals, getBalance } from '../utils/storage';
+import { getReferralStats } from '../utils/referralSystem';
+import { startTransactionSimulator } from '../utils/transactionSimulator';
+import TransactionModal from '../components/TransactionModal';
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -11,7 +14,20 @@ const Profile = () => {
   const [copied, setCopied] = useState(false);
   const [deposits, setDeposits] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
-  const balance = getBalance();
+  const [balance, setBalance] = useState(0);
+  const [referralStats, setReferralStats] = useState({ totalReferrals: 0, totalRewards: 0, recentReferrals: [] });
+  const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const [transactionType, setTransactionType] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const refreshData = () => {
+    setDeposits(getDeposits());
+    setWithdrawals(getWithdrawals());
+    setBalance(getBalance());
+    if (user) {
+      setReferralStats(getReferralStats(user.userId));
+    }
+  };
 
   useEffect(() => {
     if (!user) {
@@ -22,9 +38,14 @@ const Profile = () => {
         code = generateReferralCode(user.userId);
       }
       setReferralCode(code);
-      setDeposits(getDeposits());
-      setWithdrawals(getWithdrawals());
+      refreshData();
+
+      // Start transaction simulator
+      const stopSimulator = startTransactionSimulator(refreshData);
+      
+      return () => stopSimulator();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, navigate]);
 
   if (!user) return null;
@@ -38,6 +59,12 @@ const Profile = () => {
     navigator.clipboard.writeText(referralCode);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleTransactionClick = (transaction, type) => {
+    setSelectedTransaction(transaction);
+    setTransactionType(type);
+    setIsModalOpen(true);
   };
 
   const getStatusColor = (status) => {
@@ -111,8 +138,10 @@ const Profile = () => {
                 ₹{balance.toLocaleString('en-IN')}
               </p>
               <div>
-                <p className="text-blue-100 text-sm mb-2">Rewards</p>
-                <p className="text-2xl font-bold text-white" data-testid="profile-rewards">₹0</p>
+                <p className="text-blue-100 text-sm mb-2">Referral Rewards</p>
+                <p className="text-2xl font-bold text-white" data-testid="profile-rewards">
+                  ₹{referralStats.totalRewards.toLocaleString('en-IN')}
+                </p>
               </div>
             </div>
 
@@ -122,7 +151,10 @@ const Profile = () => {
                 <div className="bg-purple-500/10 w-12 h-12 rounded-lg flex items-center justify-center">
                   <Gift className="text-purple-500" size={24} />
                 </div>
-                <h3 className="text-white font-semibold">Referral Code</h3>
+                <div>
+                  <h3 className="text-white font-semibold">Referral Code</h3>
+                  <p className="text-slate-400 text-xs">{referralStats.totalReferrals} referrals</p>
+                </div>
               </div>
               <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 mb-3">
                 <p
@@ -162,16 +194,20 @@ const Profile = () => {
                   {deposits.slice(0, 5).map((deposit) => (
                     <div
                       key={deposit.id}
-                      className="bg-slate-950 border border-slate-800 rounded-lg p-3"
+                      onClick={() => handleTransactionClick(deposit, 'deposit')}
+                      className="bg-slate-950 border border-slate-800 rounded-lg p-3 cursor-pointer hover:border-blue-500/50 transition-colors group"
                       data-testid={`deposit-item-${deposit.id}`}
                     >
                       <div className="flex justify-between items-center mb-2">
                         <span className="text-white font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
                           {deposit.amount} USDT
                         </span>
-                        <span className={`text-xs px-2 py-1 rounded ${getStatusColor(deposit.status)}`}>
-                          {deposit.status}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-xs px-2 py-1 rounded ${getStatusColor(deposit.status)}`}>
+                            {deposit.status}
+                          </span>
+                          <Eye size={14} className="text-slate-500 group-hover:text-blue-500 transition-colors" />
+                        </div>
                       </div>
                       <p className="text-slate-400 text-xs">{formatDate(deposit.timestamp)}</p>
                     </div>
@@ -193,16 +229,20 @@ const Profile = () => {
                   {withdrawals.slice(0, 5).map((withdrawal) => (
                     <div
                       key={withdrawal.id}
-                      className="bg-slate-950 border border-slate-800 rounded-lg p-3"
+                      onClick={() => handleTransactionClick(withdrawal, 'withdrawal')}
+                      className="bg-slate-950 border border-slate-800 rounded-lg p-3 cursor-pointer hover:border-green-500/50 transition-colors group"
                       data-testid={`withdrawal-item-${withdrawal.id}`}
                     >
                       <div className="flex justify-between items-center mb-2">
                         <span className="text-white font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
                           ₹{withdrawal.amount}
                         </span>
-                        <span className={`text-xs px-2 py-1 rounded ${getStatusColor(withdrawal.status)}`}>
-                          {withdrawal.status}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-xs px-2 py-1 rounded ${getStatusColor(withdrawal.status)}`}>
+                            {withdrawal.status}
+                          </span>
+                          <Eye size={14} className="text-slate-500 group-hover:text-green-500 transition-colors" />
+                        </div>
                       </div>
                       <div className="flex justify-between items-center">
                         <p className="text-slate-400 text-xs">{withdrawal.method}</p>
@@ -214,6 +254,14 @@ const Profile = () => {
               )}
             </div>
           </div>
+
+          {/* Transaction Modal */}
+          <TransactionModal
+            transaction={selectedTransaction}
+            type={transactionType}
+            isOpen={isModalOpen}
+            onClose={() => setIsModalOpen(false)}
+          />
         </motion.div>
       </div>
     </div>

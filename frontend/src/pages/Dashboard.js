@@ -1,17 +1,29 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Wallet, ArrowDownToLine, ArrowUpFromLine, User, Mail, Calendar, CheckCircle } from 'lucide-react';
 import { getUser, getBalance } from '../utils/storage';
+import { startTransactionSimulator } from '../utils/transactionSimulator';
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const user = getUser();
-  const balance = getBalance();
+  const [balance, setBalance] = useState(0);
+
+  const refreshBalance = () => {
+    setBalance(getBalance());
+  };
 
   useEffect(() => {
     if (!user) {
       navigate('/login');
+    } else {
+      refreshBalance();
+      
+      // Start transaction simulator
+      const stopSimulator = startTransactionSimulator(refreshBalance);
+      
+      return () => stopSimulator();
     }
   }, [user, navigate]);
 
@@ -139,6 +151,34 @@ const Dashboard = () => {
                 </motion.button>
               );
             })}
+          </div>
+        </motion.div>
+
+        {/* Quick Stats */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="mt-8"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+              <p className="text-slate-400 text-sm mb-1">Exchange Rate</p>
+              <p className="text-white text-xl font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                \u20b9106 <span className="text-sm text-slate-500">/ USDT</span>
+              </p>
+            </div>
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+              <p className="text-slate-400 text-sm mb-1">Processing Time</p>
+              <p className="text-white text-xl font-semibold">5-10 min</p>
+            </div>
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+              <p className="text-slate-400 text-sm mb-1">Account Status</p>
+              <p className="text-green-500 text-xl font-semibold flex items-center gap-2">
+                <CheckCircle size={20} />
+                Verified
+              </p>
+            </div>
           </div>
         </motion.div>
       </div>

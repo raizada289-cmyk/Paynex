@@ -3,10 +3,12 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, CheckCircle } from 'lucide-react';
 import { getUser, getAccounts, addAccount, getWithdrawals, addWithdrawal, getBalance } from '../utils/storage';
+import { useToast } from '../components/ToastProvider';
 
 const Withdraw = () => {
   const navigate = useNavigate();
   const user = getUser();
+  const toast = useToast();
   const [accounts, setAccounts] = useState([]);
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [accountType, setAccountType] = useState('upi');
@@ -43,11 +45,20 @@ const Withdraw = () => {
     setAccounts([...accounts, newAccount]);
     setShowAddAccount(false);
     setFormData({ name: '', accountNumber: '', ifsc: '', upiId: '' });
+    toast.success('Account added successfully!');
   };
 
   const handleWithdrawal = (e) => {
     e.preventDefault();
+    const amount = parseFloat(withdrawalData.amount);
+    
+    if (amount > balance) {
+      toast.error('Insufficient balance!');
+      return;
+    }
+    
     addWithdrawal(withdrawalData);
+    toast.success('Withdrawal request submitted successfully!');
     setShowSuccess(true);
     setTimeout(() => {
       navigate('/dashboard');
