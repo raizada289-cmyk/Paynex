@@ -39,6 +39,15 @@ const Login = () => {
         className="w-full max-w-md"
       >
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
+          {/* Logo */}
+          <div className="flex justify-center mb-6">
+            <img 
+              src="/paynex-logo.png" 
+              alt="Paynex Logo" 
+              className="h-20 w-20 object-contain"
+            />
+          </div>
+          
           <div className="text-center mb-8">
             <h2
               className="text-3xl font-bold text-white mb-2"

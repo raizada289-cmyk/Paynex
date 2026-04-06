@@ -1,19 +1,18 @@
 import React from 'react';
 import '@/App.css';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import PremiumNavbar from './components/PremiumNavbar';
+import SimpleNavbar from './components/SimpleNavbar';
 import Footer from './components/Footer';
 import DraggableChat from './components/DraggableChat';
 import MobileBottomNav from './components/MobileBottomNav';
 import { ToastProvider } from './components/ToastProvider';
-import PremiumHomepage from './pages/PremiumHomepage';
+import SimpleHomepage from './pages/SimpleHomepage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Deposit from './pages/Deposit';
 import Withdraw from './pages/Withdraw';
 import Profile from './pages/Profile';
-import DownloadPage from './pages/DownloadPage';
 import { getUser } from './utils/storage';
 
 const ProtectedRoute = ({ children }) => {
@@ -26,12 +25,11 @@ function App() {
     <div className="App">
       <BrowserRouter>
         <ToastProvider>
-          <PremiumNavbar />
+          <SimpleNavbar />
           <Routes>
-            <Route path="/" element={<PremiumHomepage />} />
+            <Route path="/" element={<SimpleHomepage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/download" element={<DownloadPage />} />
             <Route
               path="/dashboard"
               element={
