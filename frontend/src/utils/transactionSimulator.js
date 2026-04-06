@@ -2,6 +2,11 @@
 
 import { getDeposits, saveDeposits, getWithdrawals, saveWithdrawals, getBalance, saveBalance } from './storage';
 
+// Custom event for balance changes
+const dispatchBalanceUpdate = (newBalance) => {
+  window.dispatchEvent(new CustomEvent('paynex-balance-update', { detail: { balance: newBalance } }));
+};
+
 // Simulate deposit status progression
 export const simulateDepositProgress = () => {
   const deposits = getDeposits();
@@ -18,10 +23,11 @@ export const simulateDepositProgress = () => {
     }
     if (deposit.status === 'Processing' && minutesElapsed >= 5) {
       updated = true;
-      // Calculate INR amount (USDT * rate)
       const inrAmount = Math.floor(deposit.amount * 106);
       const currentBalance = getBalance();
-      saveBalance(currentBalance + inrAmount);
+      const newBalance = currentBalance + inrAmount;
+      saveBalance(newBalance);
+      dispatchBalanceUpdate(newBalance);
       return { ...deposit, status: 'Completed', inrAmount };
     }
     return deposit;
@@ -50,6 +56,11 @@ export const simulateWithdrawalProgress = () => {
     }
     if (withdrawal.status === 'Processing' && minutesElapsed >= 3) {
       updated = true;
+      const currentBalance = getBalance();
+      const deduction = withdrawal.amount || 0;
+      const newBalance = Math.max(0, currentBalance - deduction);
+      saveBalance(newBalance);
+      dispatchBalanceUpdate(newBalance);
       return { ...withdrawal, status: 'Completed' };
     }
     return withdrawal;
@@ -71,7 +82,7 @@ export const startTransactionSimulator = (callback) => {
     if (depositUpdated || withdrawalUpdated) {
       if (callback) callback();
     }
-  }, 30000); // Check every 30 seconds
+  }, 10000); // Check every 10 seconds
 
   return () => clearInterval(interval);
 };

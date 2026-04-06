@@ -1,31 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Wallet, ArrowDownToLine, ArrowUpFromLine, User, Mail, Calendar, CheckCircle } from 'lucide-react';
-import { getUser, getBalance } from '../utils/storage';
+import { getUser } from '../utils/storage';
 import { startTransactionSimulator } from '../utils/transactionSimulator';
+import { useBalance } from '../utils/useBalance';
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const user = getUser();
-  const [balance, setBalance] = useState(0);
-
-  const refreshBalance = () => {
-    setBalance(getBalance());
-  };
+  const [balance, refreshBalance] = useBalance();
 
   useEffect(() => {
     if (!user) {
       navigate('/login');
     } else {
       refreshBalance();
-      
-      // Start transaction simulator
       const stopSimulator = startTransactionSimulator(refreshBalance);
-      
       return () => stopSimulator();
     }
-  }, [user, navigate]);
+  }, [user, navigate, refreshBalance]);
 
   if (!user) return null;
 
@@ -165,7 +159,7 @@ const Dashboard = () => {
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
               <p className="text-slate-400 text-sm mb-1">Exchange Rate</p>
               <p className="text-white text-xl font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-                \u20b9106 <span className="text-sm text-slate-500">/ USDT</span>
+                ₹106 <span className="text-sm text-slate-500">/ USDT</span>
               </p>
             </div>
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">

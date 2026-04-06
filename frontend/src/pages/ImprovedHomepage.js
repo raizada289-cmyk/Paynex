@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowRight, Shield, Zap, CheckCircle, TrendingUp } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ArrowRight, Shield, CheckCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getUser } from '../utils/storage';
 import { generateRecentWithdrawals } from '../utils/mockData';
@@ -11,26 +11,46 @@ const RATES = {
   CDM: 103
 };
 
+const LIST_SIZE = 8;
+
 const ImprovedHomepage = () => {
   const navigate = useNavigate();
   const user = getUser();
   const [usdtAmount, setUsdtAmount] = useState('');
   const [inrAmount, setInrAmount] = useState(0);
-  const [allWithdrawals] = useState(generateRecentWithdrawals());
-  const [displayedWithdrawals, setDisplayedWithdrawals] = useState([]);
+  const allWithdrawalsRef = useRef(generateRecentWithdrawals());
+  const poolIndexRef = useRef(LIST_SIZE);
+  const [displayedWithdrawals, setDisplayedWithdrawals] = useState(() => {
+    const initial = allWithdrawalsRef.current.slice(0, LIST_SIZE);
+    return initial.map((w, i) => ({ ...w, _uid: `init-${i}-${Date.now()}` }));
+  });
 
-  // Auto-update withdrawals every 1-10 seconds
-  useEffect(() => {
-    const updateWithdrawals = () => {
-      const randomCount = Math.floor(Math.random() * 3) + 8; // 8-10 items
-      const shuffled = [...allWithdrawals].sort(() => Math.random() - 0.5);
-      setDisplayedWithdrawals(shuffled.slice(0, randomCount));
+  const getNextWithdrawal = useCallback(() => {
+    const pool = allWithdrawalsRef.current;
+    const idx = poolIndexRef.current % pool.length;
+    poolIndexRef.current = idx + 1;
+    const base = pool[idx];
+    return {
+      ...base,
+      amount: Math.floor(Math.random() * (50000 - 2000 + 1)) + 2000,
+      method: Math.random() > 0.5 ? 'UPI' : 'CDM',
+      _uid: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
     };
+  }, []);
 
-    updateWithdrawals();
-    const interval = setInterval(updateWithdrawals, Math.floor(Math.random() * 9000) + 1000); // 1-10 seconds
-    return () => clearInterval(interval);
-  }, [allWithdrawals]);
+  useEffect(() => {
+    let timeout;
+    const scheduleNext = () => {
+      const delay = Math.floor(Math.random() * 9000) + 1000;
+      timeout = setTimeout(() => {
+        const newItem = getNextWithdrawal();
+        setDisplayedWithdrawals(prev => [newItem, ...prev.slice(0, LIST_SIZE - 1)]);
+        scheduleNext();
+      }, delay);
+    };
+    scheduleNext();
+    return () => clearTimeout(timeout);
+  }, [getNextWithdrawal]);
 
   const handleUsdtChange = (e) => {
     const value = e.target.value;
@@ -153,11 +173,10 @@ const ImprovedHomepage = () => {
       {/* Trust Stats */}
       <section className="py-16 bg-black/50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div className="grid grid-cols-3 gap-6">
             {[
-              { label: 'Transactions', value: '5,000+' },
+              { label: 'Transactions', value: '9,000+' },
               { label: 'Users', value: '1,200+' },
-              { label: 'Processing', value: '5-10 min' },
               { label: 'UPI/IMPS Rate', value: `₹${RATES.UPI}` }
             ].map((stat, idx) => (
               <motion.div
@@ -204,36 +223,40 @@ const ImprovedHomepage = () => {
                     <th className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {displayedWithdrawals.map((withdrawal, idx) => (
-                    <motion.tr
-                      key={`${withdrawal.id}-${idx}`}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: idx * 0.05 }}
-                      className="hover:bg-slate-800/30 transition-colors"
-                    >
-                      <td className="px-6 py-4 text-slate-300">
-                        {Math.random() > 0.5 ? withdrawal.name : withdrawal.name.split(' ')[0]}
-                      </td>
-                      <td className="px-6 py-4 text-white font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-                        ₹{withdrawal.amount.toLocaleString('en-IN')}
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
-                          withdrawal.method === 'UPI' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'
-                        }`}>
-                          {withdrawal.method}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="flex items-center gap-2 text-green-400">
-                          <CheckCircle size={16} />
-                          Completed
-                        </span>
-                      </td>
-                    </motion.tr>
-                  ))}
+                <tbody className="divide-y divide-slate-800 relative">
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {displayedWithdrawals.map((withdrawal) => (
+                      <motion.tr
+                        key={withdrawal._uid}
+                        layout
+                        initial={{ opacity: 0, x: -40, height: 0 }}
+                        animate={{ opacity: 1, x: 0, height: 'auto' }}
+                        exit={{ opacity: 0, x: 40, height: 0 }}
+                        transition={{ type: 'spring', stiffness: 500, damping: 40, mass: 0.8 }}
+                        className="hover:bg-slate-800/30 transition-colors"
+                      >
+                        <td className="px-6 py-4 text-slate-300">
+                          {withdrawal.name}
+                        </td>
+                        <td className="px-6 py-4 text-white font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                          ₹{withdrawal.amount.toLocaleString('en-IN')}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
+                            withdrawal.method === 'UPI' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'
+                          }`}>
+                            {withdrawal.method}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="flex items-center gap-2 text-green-400">
+                            <CheckCircle size={16} />
+                            Completed
+                          </span>
+                        </td>
+                      </motion.tr>
+                    ))}
+                  </AnimatePresence>
                 </tbody>
               </table>
             </div>

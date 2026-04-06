@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { User, Mail, Calendar, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Clock, Eye, Users } from 'lucide-react';
-import { getUser, getReferralCode, generateReferralCode, getDeposits, getWithdrawals, getBalance } from '../utils/storage';
+import { getUser, getReferralCode, generateReferralCode, getDeposits, getWithdrawals } from '../utils/storage';
 import { getReferralStats } from '../utils/referralSystem';
 import { startTransactionSimulator } from '../utils/transactionSimulator';
+import { useBalance } from '../utils/useBalance';
 import TransactionModal from '../components/TransactionModal';
 
 const Profile = () => {
@@ -14,7 +15,7 @@ const Profile = () => {
   const [copied, setCopied] = useState(false);
   const [deposits, setDeposits] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
-  const [balance, setBalance] = useState(0);
+  const [balance, refreshBalance] = useBalance();
   const [referralStats, setReferralStats] = useState({ totalReferrals: 0, totalRewards: 0, recentReferrals: [] });
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [transactionType, setTransactionType] = useState(null);
@@ -23,7 +24,7 @@ const Profile = () => {
   const refreshData = () => {
     setDeposits(getDeposits());
     setWithdrawals(getWithdrawals());
-    setBalance(getBalance());
+    refreshBalance();
     if (user) {
       setReferralStats(getReferralStats(user.userId));
     }
