@@ -10,7 +10,7 @@ import SimpleHomepage from './pages/SimpleHomepage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
-import Deposit from './pages/Deposit';
+import AdvancedDeposit from './pages/AdvancedDeposit';
 import Withdraw from './pages/Withdraw';
 import Profile from './pages/Profile';
 import { getUser } from './utils/storage';
@@ -42,7 +42,7 @@ function App() {
               path="/deposit"
               element={
                 <ProtectedRoute>
-                  <Deposit />
+                  <AdvancedDeposit />
                 </ProtectedRoute>
               }
             />
