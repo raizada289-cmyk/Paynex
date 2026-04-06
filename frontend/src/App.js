@@ -1,11 +1,12 @@
 import React from 'react';
 import '@/App.css';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import Navbar from './components/Navbar';
+import PremiumNavbar from './components/PremiumNavbar';
 import Footer from './components/Footer';
-import FloatingChat from './components/FloatingChat';
+import DraggableChat from './components/DraggableChat';
+import MobileBottomNav from './components/MobileBottomNav';
 import { ToastProvider } from './components/ToastProvider';
-import Homepage from './pages/Homepage';
+import PremiumHomepage from './pages/PremiumHomepage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
@@ -25,9 +26,9 @@ function App() {
     <div className="App">
       <BrowserRouter>
         <ToastProvider>
-          <Navbar />
+          <PremiumNavbar />
           <Routes>
-            <Route path="/" element={<Homepage />} />
+            <Route path="/" element={<PremiumHomepage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/download" element={<DownloadPage />} />
@@ -65,7 +66,8 @@ function App() {
             />
           </Routes>
           <Footer />
-          <FloatingChat />
+          <DraggableChat />
+          <MobileBottomNav />
         </ToastProvider>
       </BrowserRouter>
     </div>
