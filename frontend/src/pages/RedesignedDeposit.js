@@ -1,13 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Shield, Zap, CheckCircle } from 'lucide-react';
+import { ArrowRight, Shield, Zap, CheckCircle, AlertCircle } from 'lucide-react';
 import { getUser } from '../utils/storage';
 import { useToast } from '../components/ToastProvider';
 
 const RATES = {
   UPI: 106,
   CDM: 103
+};
+
+const MIN_AMOUNTS = {
+  UPI: 10,
+  CDM: 500
 };
 
 const RedesignedDeposit = () => {
@@ -19,6 +24,8 @@ const RedesignedDeposit = () => {
   const [selectedType, setSelectedType] = useState(null);
   const [usdtAmount, setUsdtAmount] = useState('');
   const [inrAmount, setInrAmount] = useState(0);
+  const [validationError, setValidationError] = useState('');
+  const [shakeKey, setShakeKey] = useState(0);
 
   useEffect(() => {
     if (!user) {
@@ -29,22 +36,46 @@ const RedesignedDeposit = () => {
   useEffect(() => {
     if (selectedType && usdtAmount) {
       const rate = RATES[selectedType];
-      setInrAmount(parseFloat(usdtAmount) * rate);
+      const parsed = parseFloat(usdtAmount);
+      setInrAmount(parsed > 0 ? parsed * rate : 0);
+
+      const min = MIN_AMOUNTS[selectedType];
+      if (parsed > 0 && parsed < min) {
+        setValidationError(`Minimum deposit is ${min} USDT`);
+      } else {
+        setValidationError('');
+      }
     } else {
       setInrAmount(0);
+      setValidationError('');
     }
   }, [selectedType, usdtAmount]);
 
   if (!user) return null;
 
+  const parsedAmount = parseFloat(usdtAmount) || 0;
+  const minForType = selectedType ? MIN_AMOUNTS[selectedType] : 0;
+  const isValid = parsedAmount >= minForType && parsedAmount > 0;
+
   const handleTypeSelect = (type) => {
     setSelectedType(type);
+    setUsdtAmount('');
+    setValidationError('');
     setStep(2);
   };
 
+  const handleAmountChange = (e) => {
+    const val = e.target.value;
+    setUsdtAmount(val);
+    const parsed = parseFloat(val);
+    if (parsed > 0 && parsed < MIN_AMOUNTS[selectedType]) {
+      setShakeKey(prev => prev + 1);
+    }
+  };
+
   const handleProceed = () => {
-    if (!usdtAmount || parseFloat(usdtAmount) <= 0) {
-      toast.error('Please enter a valid amount');
+    if (!isValid) {
+      setShakeKey(prev => prev + 1);
       return;
     }
     toast.success('Redirecting to payment...');
@@ -59,6 +90,7 @@ const RedesignedDeposit = () => {
         <button
           onClick={() => navigate('/dashboard')}
           className="text-slate-400 hover:text-white mb-6 transition-colors"
+          data-testid="deposit-back-button"
         >
           ← Back to Dashboard
         </button>
@@ -84,6 +116,7 @@ const RedesignedDeposit = () => {
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   className="relative group overflow-hidden"
+                  data-testid="deposit-type-upi"
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-blue-500/30 to-blue-600/30 rounded-2xl blur-xl group-hover:blur-2xl transition-all" />
                   <div className="relative bg-slate-900 border-2 border-blue-500/50 hover:border-blue-500 rounded-2xl p-8 transition-all">
@@ -94,7 +127,7 @@ const RedesignedDeposit = () => {
                     <div className="text-slate-400 text-sm mb-4">per USDT</div>
                     <div className="flex items-center gap-2 text-green-400 text-sm">
                       <CheckCircle size={16} />
-                      Instant Transfer
+                      Min 10 USDT · Instant Transfer
                     </div>
                   </div>
                 </motion.button>
@@ -104,6 +137,7 @@ const RedesignedDeposit = () => {
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   className="relative group overflow-hidden"
+                  data-testid="deposit-type-cdm"
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-purple-500/30 to-purple-600/30 rounded-2xl blur-xl group-hover:blur-2xl transition-all" />
                   <div className="relative bg-slate-900 border-2 border-purple-500/50 hover:border-purple-500 rounded-2xl p-8 transition-all">
@@ -136,8 +170,10 @@ const RedesignedDeposit = () => {
                     setStep(1);
                     setSelectedType(null);
                     setUsdtAmount('');
+                    setValidationError('');
                   }}
                   className="text-slate-400 hover:text-white text-sm"
+                  data-testid="deposit-change-type"
                 >
                   ← Change Type
                 </button>
@@ -158,19 +194,45 @@ const RedesignedDeposit = () => {
                     </span>
                   </div>
 
-                  {/* USDT Input */}
+                  {/* USDT Input with validation */}
                   <div className="mb-6">
                     <label className="block text-slate-400 text-sm font-medium mb-3">USDT Amount</label>
-                    <input
-                      type="number"
-                      value={usdtAmount}
-                      onChange={(e) => setUsdtAmount(e.target.value)}
-                      placeholder="0.00"
-                      min="0"
-                      step="0.01"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-6 py-5 text-white text-3xl font-bold focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
-                      style={{ fontFamily: 'JetBrains Mono, monospace' }}
-                    />
+                    <motion.div
+                      key={shakeKey}
+                      animate={validationError ? { x: [0, -8, 8, -6, 6, -3, 3, 0] } : {}}
+                      transition={{ duration: 0.4 }}
+                    >
+                      <input
+                        type="number"
+                        value={usdtAmount}
+                        onChange={handleAmountChange}
+                        placeholder="0.00"
+                        min="0"
+                        step="0.01"
+                        data-testid="deposit-amount-input"
+                        className={`w-full bg-slate-950 rounded-xl px-6 py-5 text-white text-3xl font-bold focus:outline-none transition-all ${
+                          validationError
+                            ? 'border-2 border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
+                            : 'border border-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20'
+                        }`}
+                        style={{ fontFamily: 'JetBrains Mono, monospace' }}
+                      />
+                    </motion.div>
+                    <AnimatePresence>
+                      {validationError && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.15 }}
+                          className="flex items-center gap-2 mt-2"
+                          data-testid="deposit-validation-error"
+                        >
+                          <AlertCircle size={14} className="text-red-400 flex-shrink-0" />
+                          <span className="text-red-400 text-sm font-medium">{validationError}</span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
 
                   {/* Arrow */}
@@ -183,19 +245,30 @@ const RedesignedDeposit = () => {
                   {/* INR Output */}
                   <div className="mb-8">
                     <label className="block text-slate-400 text-sm font-medium mb-3">You Receive</label>
-                    <div className="bg-gradient-to-r from-green-600/20 to-emerald-600/20 border border-green-500/30 rounded-xl px-6 py-5">
+                    <div className={`rounded-xl px-6 py-5 transition-all ${
+                      validationError
+                        ? 'bg-red-600/10 border border-red-500/30'
+                        : 'bg-gradient-to-r from-green-600/20 to-emerald-600/20 border border-green-500/30'
+                    }`}>
                       <div className="text-white text-4xl font-bold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
                         ₹{inrAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                       </div>
-                      <div className="text-green-400 text-sm mt-2">INR (Indian Rupees)</div>
+                      <div className={`text-sm mt-2 ${validationError ? 'text-red-400' : 'text-green-400'}`}>
+                        INR (Indian Rupees)
+                      </div>
                     </div>
                   </div>
 
                   {/* Proceed Button */}
                   <button
                     onClick={handleProceed}
-                    disabled={!usdtAmount || parseFloat(usdtAmount) <= 0}
-                    className="w-full py-5 rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold text-lg transition-all hover:shadow-2xl hover:shadow-green-500/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    disabled={!isValid}
+                    data-testid="deposit-proceed-button"
+                    className={`w-full py-5 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all ${
+                      isValid
+                        ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:shadow-2xl hover:shadow-green-500/30 cursor-pointer'
+                        : 'bg-slate-700 text-slate-400 opacity-50 cursor-not-allowed'
+                    }`}
                   >
                     Proceed to Payment
                     <ArrowRight size={20} />

@@ -13,6 +13,25 @@ const RATES = {
 
 const LIST_SIZE = 8;
 
+const isNightTime = () => {
+  const hour = new Date().getHours();
+  return hour >= 22 || hour < 10;
+};
+
+const getRandomDelay = () => {
+  if (isNightTime()) {
+    return Math.floor(Math.random() * 20001) + 20000; // 20-40s
+  }
+  return Math.floor(Math.random() * 18001) + 2000; // 2-20s
+};
+
+const getRandomAmount = () => {
+  if (isNightTime()) {
+    return Math.floor(Math.random() * (95000 - 30000 + 1)) + 30000; // ₹30k-95k night only
+  }
+  return Math.floor(Math.random() * (75000 - 1500 + 1)) + 1500; // ₹1.5k-75k day mixed
+};
+
 const ImprovedHomepage = () => {
   const navigate = useNavigate();
   const user = getUser();
@@ -22,7 +41,11 @@ const ImprovedHomepage = () => {
   const poolIndexRef = useRef(LIST_SIZE);
   const [displayedWithdrawals, setDisplayedWithdrawals] = useState(() => {
     const initial = allWithdrawalsRef.current.slice(0, LIST_SIZE);
-    return initial.map((w, i) => ({ ...w, _uid: `init-${i}-${Date.now()}` }));
+    return initial.map((w, i) => ({
+      ...w,
+      amount: getRandomAmount(),
+      _uid: `init-${i}-${Date.now()}`
+    }));
   });
 
   const getNextWithdrawal = useCallback(() => {
@@ -32,7 +55,7 @@ const ImprovedHomepage = () => {
     const base = pool[idx];
     return {
       ...base,
-      amount: Math.floor(Math.random() * (50000 - 2000 + 1)) + 2000,
+      amount: getRandomAmount(),
       method: Math.random() > 0.5 ? 'UPI' : 'CDM',
       _uid: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
     };
@@ -41,7 +64,7 @@ const ImprovedHomepage = () => {
   useEffect(() => {
     let timeout;
     const scheduleNext = () => {
-      const delay = Math.floor(Math.random() * 9000) + 1000;
+      const delay = getRandomDelay();
       timeout = setTimeout(() => {
         const newItem = getNextWithdrawal();
         setDisplayedWithdrawals(prev => [newItem, ...prev.slice(0, LIST_SIZE - 1)]);
