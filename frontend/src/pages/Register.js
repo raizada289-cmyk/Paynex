@@ -64,12 +64,23 @@ const Register = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [captchaChecked, setCaptchaChecked] = useState(false);
+  const [captchaLoading, setCaptchaLoading] = useState(false);
   const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(''));
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [otpTimer, setOtpTimer] = useState(0);
   const [otpSent, setOtpSent] = useState(false);
+
+  const handleCaptchaClick = () => {
+    if (captchaChecked || captchaLoading) return;
+    setCaptchaLoading(true);
+    const delay = 1000 + Math.random() * 1000;
+    setTimeout(() => {
+      setCaptchaLoading(false);
+      setCaptchaChecked(true);
+    }, delay);
+  };
 
   useEffect(() => {
     if (otpTimer <= 0) return;
@@ -195,22 +206,29 @@ const Register = () => {
 
                 {/* CAPTCHA Checkbox */}
                 <div
-                  className={`flex items-center gap-3 p-4 rounded-lg border cursor-pointer transition-all ${
+                  className={`flex items-center gap-3 p-4 rounded-lg border transition-all ${
                     captchaChecked
-                      ? 'bg-blue-500/10 border-blue-500/50'
-                      : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                      ? 'bg-green-500/10 border-green-500/50 cursor-default'
+                      : captchaLoading
+                      ? 'bg-slate-950 border-blue-500/50 cursor-wait'
+                      : 'bg-slate-950 border-slate-800 hover:border-slate-700 cursor-pointer'
                   }`}
-                  onClick={() => setCaptchaChecked(!captchaChecked)}
+                  onClick={handleCaptchaClick}
                   data-testid="register-captcha"
                 >
                   <div className={`w-6 h-6 rounded border-2 flex items-center justify-center transition-all ${
-                    captchaChecked ? 'bg-blue-500 border-blue-500' : 'border-slate-600'
+                    captchaChecked ? 'bg-green-500 border-green-500' : captchaLoading ? 'border-blue-500' : 'border-slate-600'
                   }`}>
+                    {captchaLoading && (
+                      <div className="w-3.5 h-3.5 border-2 border-blue-400/30 border-t-blue-400 rounded-full animate-spin" />
+                    )}
                     {captchaChecked && <CheckSquare size={14} className="text-white" />}
                   </div>
                   <div className="flex items-center gap-2">
-                    <ShieldCheck size={16} className="text-slate-400" />
-                    <span className="text-slate-300 text-sm">I'm not a robot</span>
+                    <ShieldCheck size={16} className={captchaChecked ? 'text-green-400' : 'text-slate-400'} />
+                    <span className={`text-sm ${captchaChecked ? 'text-green-300' : 'text-slate-300'}`}>
+                      {captchaLoading ? 'Verifying...' : captchaChecked ? 'Verified' : "I'm not a robot"}
+                    </span>
                   </div>
                   <div className="ml-auto">
                     <div className="w-8 h-8 bg-slate-800 rounded flex items-center justify-center">

@@ -56,6 +56,12 @@ export const addAccount = (account) => {
   return newAccount;
 };
 
+export const deleteAccount = (accountId) => {
+  const accounts = getAccounts().filter(a => a.id !== accountId);
+  saveAccounts(accounts);
+  return accounts;
+};
+
 // Deposits operations
 export const saveDeposits = (deposits) => {
   localStorage.setItem(STORAGE_KEYS.DEPOSITS, JSON.stringify(deposits));

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Shield, Zap, CheckCircle, AlertCircle } from 'lucide-react';
@@ -25,25 +25,37 @@ const RedesignedDeposit = () => {
   const [usdtAmount, setUsdtAmount] = useState('');
   const [inrAmount, setInrAmount] = useState(0);
   const [validationError, setValidationError] = useState('');
-  const [shakeKey, setShakeKey] = useState(0);
+  const [shakeTriggered, setShakeTriggered] = useState(false);
+  const debounceRef = useRef(null);
 
-  useEffect(() => {
-    if (selectedType && usdtAmount) {
-      const rate = RATES[selectedType];
-      const parsed = parseFloat(usdtAmount);
-      setInrAmount(parsed > 0 ? parsed * rate : 0);
-
-      const min = MIN_AMOUNTS[selectedType];
-      if (parsed > 0 && parsed < min) {
-        setValidationError(`Minimum deposit is ${min} USDT`);
+  // Debounced validation — 400ms after user stops typing
+  const runValidation = useCallback((val, type) => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      const parsed = parseFloat(val);
+      if (type && val && parsed > 0 && parsed < MIN_AMOUNTS[type]) {
+        setValidationError(`Minimum deposit is ${MIN_AMOUNTS[type]} USDT`);
+        setShakeTriggered(true);
+        setTimeout(() => setShakeTriggered(false), 450);
       } else {
         setValidationError('');
       }
-    } else {
-      setInrAmount(0);
-      setValidationError('');
-    }
-  }, [selectedType, usdtAmount]);
+    }, 400);
+  }, []);
+
+  // INR calculation is instant, validation is debounced
+  const handleAmountChange = (e) => {
+    const val = e.target.value;
+    setUsdtAmount(val);
+    const parsed = parseFloat(val);
+    setInrAmount(parsed > 0 && selectedType ? parsed * RATES[selectedType] : 0);
+    runValidation(val, selectedType);
+  };
+
+  // Clear debounce on unmount
+  useEffect(() => {
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, []);
 
   if (!user) return null;
 
@@ -54,24 +66,13 @@ const RedesignedDeposit = () => {
   const handleTypeSelect = (type) => {
     setSelectedType(type);
     setUsdtAmount('');
+    setInrAmount(0);
     setValidationError('');
     setStep(2);
   };
 
-  const handleAmountChange = (e) => {
-    const val = e.target.value;
-    setUsdtAmount(val);
-    const parsed = parseFloat(val);
-    if (parsed > 0 && parsed < MIN_AMOUNTS[selectedType]) {
-      setShakeKey(prev => prev + 1);
-    }
-  };
-
   const handleProceed = () => {
-    if (!isValid) {
-      setShakeKey(prev => prev + 1);
-      return;
-    }
+    if (!isValid) return;
     toast.success('Redirecting to payment...');
     setTimeout(() => {
       navigate('/dashboard');
@@ -94,7 +95,6 @@ const RedesignedDeposit = () => {
         </h1>
         <p className="text-slate-400 mb-8">Choose your withdrawal method and amount</p>
 
-        {/* Step 1: Select Type */}
         <AnimatePresence mode="wait">
           {step === 1 && (
             <motion.div
@@ -150,7 +150,6 @@ const RedesignedDeposit = () => {
             </motion.div>
           )}
 
-          {/* Step 2: Enter Amount */}
           {step === 2 && (
             <motion.div
               key="step2"
@@ -164,6 +163,7 @@ const RedesignedDeposit = () => {
                     setStep(1);
                     setSelectedType(null);
                     setUsdtAmount('');
+                    setInrAmount(0);
                     setValidationError('');
                   }}
                   className="text-slate-400 hover:text-white text-sm"
@@ -176,7 +176,6 @@ const RedesignedDeposit = () => {
               <div className="relative group mb-8">
                 <div className="absolute inset-0 bg-gradient-to-r from-blue-500/30 to-purple-500/30 rounded-3xl blur-2xl group-hover:blur-3xl transition-all" />
                 <div className="relative bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl p-8">
-                  {/* Selected Type Badge */}
                   <div className="flex items-center justify-between mb-6">
                     <h2 className="text-xl font-semibold text-white">Step 2: Enter Amount</h2>
                     <span className={`px-4 py-2 rounded-full font-bold ${
@@ -188,14 +187,10 @@ const RedesignedDeposit = () => {
                     </span>
                   </div>
 
-                  {/* USDT Input with validation */}
+                  {/* USDT Input — no key remount, shake via CSS class */}
                   <div className="mb-6">
                     <label className="block text-slate-400 text-sm font-medium mb-3">USDT Amount</label>
-                    <motion.div
-                      key={shakeKey}
-                      animate={validationError ? { x: [0, -8, 8, -6, 6, -3, 3, 0] } : {}}
-                      transition={{ duration: 0.4 }}
-                    >
+                    <div className={shakeTriggered ? 'animate-shake' : ''}>
                       <input
                         type="number"
                         value={usdtAmount}
@@ -204,14 +199,14 @@ const RedesignedDeposit = () => {
                         min="0"
                         step="0.01"
                         data-testid="deposit-amount-input"
-                        className={`w-full bg-slate-950 rounded-xl px-6 py-5 text-white text-3xl font-bold focus:outline-none transition-all ${
+                        className={`w-full bg-slate-950 rounded-xl px-6 py-5 text-white text-3xl font-bold focus:outline-none transition-colors ${
                           validationError
                             ? 'border-2 border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
                             : 'border border-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20'
                         }`}
                         style={{ fontFamily: 'JetBrains Mono, monospace' }}
                       />
-                    </motion.div>
+                    </div>
                     <AnimatePresence>
                       {validationError && (
                         <motion.div
@@ -229,14 +224,12 @@ const RedesignedDeposit = () => {
                     </AnimatePresence>
                   </div>
 
-                  {/* Arrow */}
                   <div className="flex justify-center mb-6">
                     <div className="bg-slate-800 rounded-full p-3">
                       <ArrowRight className="text-blue-400 rotate-90" size={24} />
                     </div>
                   </div>
 
-                  {/* INR Output */}
                   <div className="mb-8">
                     <label className="block text-slate-400 text-sm font-medium mb-3">You Receive</label>
                     <div className={`rounded-xl px-6 py-5 transition-all ${
@@ -253,7 +246,6 @@ const RedesignedDeposit = () => {
                     </div>
                   </div>
 
-                  {/* Proceed Button */}
                   <button
                     onClick={handleProceed}
                     disabled={!isValid}
@@ -270,7 +262,6 @@ const RedesignedDeposit = () => {
                 </div>
               </div>
 
-              {/* Trust Features */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 flex items-center gap-3">
                   <div className="bg-blue-500/10 p-3 rounded-lg">
@@ -281,7 +272,6 @@ const RedesignedDeposit = () => {
                     <div className="text-slate-400 text-xs">Automatic processing</div>
                   </div>
                 </div>
-
                 <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 flex items-center gap-3">
                   <div className="bg-green-500/10 p-3 rounded-lg">
                     <Shield className="text-green-400" size={24} />
@@ -291,7 +281,6 @@ const RedesignedDeposit = () => {
                     <div className="text-slate-400 text-xs">Bank-grade security</div>
                   </div>
                 </div>
-
                 <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 flex items-center gap-3">
                   <div className="bg-purple-500/10 p-3 rounded-lg">
                     <CheckCircle className="text-purple-400" size={24} />
