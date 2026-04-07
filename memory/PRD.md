@@ -9,42 +9,25 @@ Premium, realistic crypto exchange website "Paynex" for selling USDT to receive 
 - **Auth**: Mocked (any email/password works, any OTP accepted)
 - **External API**: CoinGecko (live price ticker, no key needed)
 
-## Key Files
-- `/app/frontend/src/App.js` — Routes with ProtectedRoute/GuestRoute, AuthProvider wrapper
-- `/app/frontend/src/utils/AuthContext.js` — Reactive auth context (login/logout/refreshUser)
-- `/app/frontend/src/components/SimpleNavbar.js` — Uses useAuth(), no layoutId conflicts
-- `/app/frontend/src/components/MobileBottomNav.js` — Uses useAuth(), z-[10000], only renders when logged in
-- `/app/frontend/src/pages/ImprovedHomepage.js` — Homepage with calculator, stats, animated withdrawals
-- `/app/frontend/src/pages/RedesignedDeposit.js` — Deposit with UPI/CDM validation
-- `/app/frontend/src/pages/Login.js` — Login with error UI, uses useAuth().login
-- `/app/frontend/src/pages/Register.js` — Multi-step registration, uses useAuth().login
-- `/app/frontend/src/pages/ForgotPassword.js` — 3-step forgot password flow
-- `/app/frontend/src/pages/Dashboard.js` — User dashboard with reactive balance
-- `/app/frontend/src/pages/Profile.js` — User profile with transaction history
-- `/app/frontend/src/utils/transactionSimulator.js` — Mock status progression + balance events
-- `/app/frontend/src/utils/useBalance.js` — Reactive balance hook via custom events
-
 ## Completed Features
-- [x] Reactive AuthContext replacing stale getUser() calls across all components
-- [x] Auth guards: ProtectedRoute (redirects to /login), GuestRoute (redirects to /)
-- [x] Default route / redirects to /login when not authenticated
-- [x] Navigation freeze fix (removed framer-motion layoutId, reactive state via AuthContext)
-- [x] All nav buttons work unlimited times on desktop and mobile
-- [x] Emergent branding removed via MutationObserver + CSS + HTML cleanup
-- [x] Mobile bottom nav z-[10000] — never blocked by overlays
-- [x] Multi-step Registration: Name+Email+CAPTCHA → OTP → Set Password
-- [x] Login with error UI, shake animation, red borders, Forgot Password link
+- [x] Reactive AuthContext with ProtectedRoute/GuestRoute
+- [x] Multi-step Registration: Name+Email+CAPTCHA(spinner 1-2s) → OTP → Password
+- [x] Login with error UI, shake, red borders, Forgot Password link
 - [x] Forgot Password 3-step flow
 - [x] Time-aware animated withdrawal table (50% UPI, 35% IMPS, 15% CDM)
-- [x] Deposit validation: UPI min 10 USDT, CDM min 500 USDT
+- [x] Deposit validation: UPI min 10 USDT, CDM min 500 USDT (debounced 400ms, no cursor loss)
+- [x] Saved accounts on Profile with delete + confirmation modal
+- [x] Deposit history: Amount, INR, TxID, date/time, color-coded status
+- [x] Withdrawal history: Amount, method badge, date/time, color-coded status
+- [x] Withdraw page: form only, no account management
 - [x] Auto-updating balance system
-- [x] Live CoinGecko price ticker
-- [x] 4-network deposit system with QR codes
-- [x] Referral system, Draggable chat, Mobile bottom nav
+- [x] Emergent branding removed (MutationObserver + CSS + HTML)
+- [x] Navigation freeze fixed, all buttons work unlimited times
+- [x] Mobile bottom nav z-[10000], no overlay blocking
 
 ## Known Limitations
 - OTP verification is UI-only (any 6 digits accepted)
-- Balance auto-update requires waiting for mock transaction completion
+- Emergent badge removed in app code but may re-appear in deployment preview
 
 ## Backlog
 - No remaining tasks
