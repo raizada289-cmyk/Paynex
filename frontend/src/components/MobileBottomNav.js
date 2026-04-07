@@ -19,7 +19,7 @@ const MobileBottomNav = () => {
 
   return (
     <div
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-black/95 backdrop-blur-xl border-t border-slate-800"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-[10000] bg-black/95 backdrop-blur-xl border-t border-slate-800"
       data-testid="mobile-bottom-nav"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
