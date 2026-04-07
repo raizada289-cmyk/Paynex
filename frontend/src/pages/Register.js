@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, User, ShieldCheck, KeyRound, CheckSquare } from 'lucide-react';
-import { saveUser, generateUserId } from '../utils/storage';
+import { generateUserId } from '../utils/storage';
+import { useAuth } from '../utils/AuthContext';
 
 const OTP_LENGTH = 6;
 
@@ -58,6 +59,7 @@ const OtpInput = ({ value, onChange }) => {
 
 const Register = () => {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [step, setStep] = useState(1);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -107,8 +109,8 @@ const Register = () => {
       joinDate: new Date().toISOString(),
       isAuthenticated: true
     };
-    saveUser(user);
-    navigate('/dashboard');
+    login(user);
+    navigate('/');
   };
 
   const resendOtp = () => {

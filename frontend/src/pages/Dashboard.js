@@ -2,24 +2,20 @@ import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Wallet, ArrowDownToLine, ArrowUpFromLine, User, Mail, Calendar, CheckCircle } from 'lucide-react';
-import { getUser } from '../utils/storage';
 import { startTransactionSimulator } from '../utils/transactionSimulator';
 import { useBalance } from '../utils/useBalance';
+import { useAuth } from '../utils/AuthContext';
 
 const Dashboard = () => {
   const navigate = useNavigate();
-  const user = getUser();
+  const { user } = useAuth();
   const [balance, refreshBalance] = useBalance();
 
   useEffect(() => {
-    if (!user) {
-      navigate('/login');
-    } else {
-      refreshBalance();
-      const stopSimulator = startTransactionSimulator(refreshBalance);
-      return () => stopSimulator();
-    }
-  }, [user, navigate, refreshBalance]);
+    refreshBalance();
+    const stopSimulator = startTransactionSimulator(refreshBalance);
+    return () => stopSimulator();
+  }, [refreshBalance]);
 
   if (!user) return null;
 

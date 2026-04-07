@@ -1,12 +1,12 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Home, ArrowDownToLine, ArrowUpFromLine, User } from 'lucide-react';
-import { getUser } from '../utils/storage';
+import { useAuth } from '../utils/AuthContext';
 
 const MobileBottomNav = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const user = getUser();
+  const { user } = useAuth();
 
   if (!user) return null;
 
@@ -18,8 +18,8 @@ const MobileBottomNav = () => {
   ];
 
   return (
-    <div 
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-black/95 backdrop-blur-xl border-t border-slate-800" 
+    <div
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-black/95 backdrop-blur-xl border-t border-slate-800"
       data-testid="mobile-bottom-nav"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
@@ -27,12 +27,16 @@ const MobileBottomNav = () => {
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = location.pathname === item.path;
-          
+
           return (
             <button
               key={item.path}
-              onClick={() => navigate(item.path)}
-              className={`flex flex-col items-center justify-center gap-1 transition-all ${
+              onClick={() => {
+                if (location.pathname !== item.path) {
+                  navigate(item.path);
+                }
+              }}
+              className={`flex flex-col items-center justify-center gap-1 transition-colors relative ${
                 isActive ? 'text-blue-500' : 'text-slate-500'
               }`}
               data-testid={item.testId}
@@ -40,7 +44,7 @@ const MobileBottomNav = () => {
               <Icon size={20} />
               <span className="text-xs font-medium">{item.label}</span>
               {isActive && (
-                <div className="absolute top-0 left-0 right-0 h-0.5 bg-blue-500" />
+                <div className="absolute top-0 left-1/4 right-1/4 h-0.5 bg-blue-500" />
               )}
             </button>
           );

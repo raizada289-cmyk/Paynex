@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, AlertCircle } from 'lucide-react';
-import { getUser, saveUser } from '../utils/storage';
+import { getUser } from '../utils/storage';
+import { useAuth } from '../utils/AuthContext';
 
 const Login = () => {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -34,7 +36,8 @@ const Login = () => {
     setTimeout(() => {
       const existingUser = getUser();
       if (existingUser && existingUser.email === email) {
-        navigate('/dashboard');
+        login(existingUser);
+        navigate('/');
       } else if (existingUser && existingUser.email !== email) {
         setError('No account found with this email');
         setShakeKey(prev => prev + 1);
@@ -48,8 +51,8 @@ const Login = () => {
           joinDate: new Date().toISOString(),
           isAuthenticated: true
         };
-        saveUser(user);
-        navigate('/dashboard');
+        login(user);
+        navigate('/');
       }
     }, 800);
   };

@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Shield, CheckCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { getUser } from '../utils/storage';
 import { generateRecentWithdrawals, getWeightedMethod } from '../utils/mockData';
 
 const RATES = {
@@ -34,7 +33,6 @@ const getRandomAmount = () => {
 
 const ImprovedHomepage = () => {
   const navigate = useNavigate();
-  const user = getUser();
   const [usdtAmount, setUsdtAmount] = useState('');
   const [inrAmount, setInrAmount] = useState(0);
   const allWithdrawalsRef = useRef(generateRecentWithdrawals());
@@ -83,11 +81,7 @@ const ImprovedHomepage = () => {
   };
 
   const handleSellNow = () => {
-    if (!user) {
-      navigate('/register');
-    } else {
-      navigate('/deposit');
-    }
+    navigate('/deposit');
   };
 
   return (

@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Shield, Zap, CheckCircle, AlertCircle } from 'lucide-react';
-import { getUser } from '../utils/storage';
 import { useToast } from '../components/ToastProvider';
+import { useAuth } from '../utils/AuthContext';
 
 const RATES = {
   UPI: 106,
@@ -17,7 +17,7 @@ const MIN_AMOUNTS = {
 
 const RedesignedDeposit = () => {
   const navigate = useNavigate();
-  const user = getUser();
+  const { user } = useAuth();
   const toast = useToast();
 
   const [step, setStep] = useState(1);
@@ -26,12 +26,6 @@ const RedesignedDeposit = () => {
   const [inrAmount, setInrAmount] = useState(0);
   const [validationError, setValidationError] = useState('');
   const [shakeKey, setShakeKey] = useState(0);
-
-  useEffect(() => {
-    if (!user) {
-      navigate('/login');
-    }
-  }, [user, navigate]);
 
   useEffect(() => {
     if (selectedType && usdtAmount) {

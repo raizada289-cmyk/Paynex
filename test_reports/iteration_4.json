@@ -1,0 +1,128 @@
+{
+  "summary": "Frontend-only testing for routing, navigation, and UI bugs. 14/15 tests passed. Critical issue: Emergent badge is still visible and blocks mobile bottom nav buttons on mobile view.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Emergent Badge",
+        "issue": "Emergent branding badge ('Made with Emergent') is still visible in bottom-right corner despite CSS hiding attempts in index.html. Badge has id='emergent-badge' and is injected by platform at runtime.",
+        "selector": "#emergent-badge, a[href*='emergent']",
+        "priority": "MEDIUM"
+      },
+      {
+        "component": "MobileBottomNav",
+        "issue": "On mobile view (390x844), the Emergent badge overlays and blocks the 'Withdraw' and 'Profile' buttons in the mobile bottom nav. Only 'Home' and 'Deposit' are clickable. The badge intercepts pointer events.",
+        "selector": "[data-testid='mobile-nav-withdraw'], [data-testid='mobile-nav-profile']",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    ".screenshots/login_page_before_auth.png",
+    ".screenshots/homepage_after_login.png",
+    ".screenshots/after_5_clicks.png",
+    ".screenshots/after_rapid_clicks.png",
+    ".screenshots/after_logout.png",
+    ".screenshots/mobile_logged_out.png",
+    ".screenshots/mobile_nav_working.png",
+    ".screenshots/mobile_after_rapid_clicks.png"
+  ],
+  "action_items": [
+    "Emergent badge cannot be hidden from app code - it's injected by the platform. This is a platform-level issue, not an app bug.",
+    "Mobile bottom nav z-index (z-40) is lower than Emergent badge. Consider increasing z-index to z-50 or higher, though this may not work if badge has even higher z-index.",
+    "Alternative: Add padding-right to mobile bottom nav to avoid overlap with Emergent badge area."
+  ],
+  "critical_code_review_comments": [
+    "The CSS in index.html (#emergent-badge{display:none!important;...}) is correctly implemented but ineffective because the badge is injected after page load by the Emergent platform with inline styles that override it.",
+    "MobileBottomNav uses z-40 which may be insufficient to appear above platform-injected elements."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "N/A (frontend-only app)",
+    "frontend": "93% (14/15 tests passed)"
+  },
+  "test_credentials": "test@test.com / password (any email/password works - mock auth)",
+  "seed_data_creation": "None - app uses localStorage",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All routing and navigation fixes are working correctly. Auth guards redirect properly. Desktop navigation works perfectly with 10+ rapid clicks. The only remaining issue is the Emergent badge which is platform-injected and blocks mobile bottom nav buttons. This is likely a platform-level issue that cannot be fixed from app code.",
+  "tests_executed": {
+    "test_1_root_redirect_without_auth": "PASSED - / redirects to /login when not authenticated",
+    "test_2_dashboard_redirect_without_auth": "PASSED - /dashboard redirects to /login when not authenticated",
+    "test_3_deposit_redirect_without_auth": "PASSED - /deposit redirects to /login when not authenticated",
+    "test_4_withdraw_redirect_without_auth": "PASSED - /withdraw redirects to /login when not authenticated",
+    "test_5_profile_redirect_without_auth": "PASSED - /profile redirects to /login when not authenticated",
+    "test_6_navbar_logged_out_links": "PASSED - Navbar shows Login and Register links when logged out",
+    "test_7_register_page_loads": "PASSED - Register page loads at /register",
+    "test_8_forgot_password_page_loads": "PASSED - Forgot Password page loads at /forgot-password",
+    "test_9_login_redirects_to_homepage": "PASSED - Login with test@test.com/password redirects to / (homepage)",
+    "test_10_navbar_logged_in_links": "PASSED - Navbar shows Home, Deposit, Withdraw, Profile, Logout when logged in",
+    "test_11_navigation_5_clicks": "PASSED - Home → Deposit → Withdraw → Profile → Home all work",
+    "test_12_rapid_navigation_12_clicks": "PASSED - 12 rapid clicks between nav items without freeze or blank page",
+    "test_13_logout_redirects": "PASSED - Logout redirects to /login",
+    "test_14_after_logout_redirect": "PASSED - After logout, / redirects to /login",
+    "test_15_emergent_badge_hidden": "FAILED - Emergent badge is visible (id='emergent-badge', 'Made with Emergent' text, link to emergent.sh)",
+    "test_16_mobile_nav_hidden_logged_out": "PASSED - Mobile bottom nav not in DOM when logged out",
+    "test_17_mobile_nav_visible_logged_in": "PASSED - Mobile bottom nav visible when logged in",
+    "test_18_mobile_nav_buttons_work": "PARTIAL - Home and Deposit work, Withdraw and Profile blocked by Emergent badge overlay",
+    "test_19_rapid_mobile_navigation": "PASSED - 12 rapid mobile clicks without freeze (though some buttons blocked by badge)"
+  },
+  "feature_verification": {
+    "auth_guards": {
+      "ProtectedRoute": "Working - redirects to /login when not authenticated",
+      "GuestRoute": "Working - redirects to / when already authenticated",
+      "verified": true
+    },
+    "navigation_no_freeze": {
+      "desktop_5_clicks": "Working - all navigation links work",
+      "desktop_12_rapid_clicks": "Working - no freeze or blank page",
+      "mobile_rapid_clicks": "Working - no freeze (though some buttons blocked)",
+      "verified": true
+    },
+    "login_redirect": {
+      "redirects_to": "/ (homepage) - not /dashboard",
+      "verified": true
+    },
+    "logout": {
+      "redirects_to": "/login",
+      "clears_auth": true,
+      "verified": true
+    },
+    "emergent_badge_removal": {
+      "css_hiding_in_index_html": "Present but ineffective",
+      "badge_still_visible": true,
+      "verified": false
+    }
+  },
+  "data_testids_verified": [
+    "simple-navbar",
+    "navbar-logo",
+    "nav-home",
+    "nav-deposit",
+    "nav-withdraw",
+    "nav-profile",
+    "logout-button",
+    "nav-login",
+    "nav-register",
+    "mobile-bottom-nav",
+    "mobile-nav-home",
+    "mobile-nav-deposit",
+    "mobile-nav-withdraw",
+    "mobile-nav-profile",
+    "login-page",
+    "login-email-input",
+    "login-password-input",
+    "login-submit-button",
+    "register-page",
+    "forgot-password-page"
+  ],
+  "mocked_apis": {
+    "has_mocked_apis": true,
+    "mocked_apis_list": ["All auth, deposits, withdrawals, balance mocked via localStorage"]
+  }
+}

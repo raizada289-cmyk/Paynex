@@ -1,3 +1,17 @@
+/* Hide external branding overlays */
+[data-testid="emergent-branding"],
+div[class*="emergent"],
+a[href*="emergentagent"],
+div[style*="Made with"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  height: 0 !important;
+  overflow: hidden !important;
+}
+
+
 .App {
   min-height: 100vh;
   background: #000000;

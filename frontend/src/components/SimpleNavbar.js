@@ -2,18 +2,18 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LogOut, Menu, X } from 'lucide-react';
-import { getUser, clearUser } from '../utils/storage';
+import { useAuth } from '../utils/AuthContext';
 import { useToast } from './ToastProvider';
 
 const SimpleNavbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
-  const user = getUser();
+  const { user, logout } = useAuth();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
   const handleLogout = () => {
-    clearUser();
+    logout();
     toast.success('Logged out successfully');
     navigate('/login');
   };
@@ -30,10 +30,10 @@ const SimpleNavbar = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-20">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 group" data-testid="navbar-logo">
-            <img 
-              src="/paynex-logo.png" 
-              alt="Paynex Logo" 
+          <Link to={user ? '/' : '/login'} className="flex items-center gap-3 group" data-testid="navbar-logo">
+            <img
+              src="/paynex-logo.png"
+              alt="Paynex Logo"
               className="h-12 w-12 object-contain transition-transform group-hover:scale-110"
             />
             <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Outfit, sans-serif' }}>
@@ -45,8 +45,9 @@ const SimpleNavbar = () => {
           <div className="hidden md:flex items-center gap-8">
             {menuItems.map((item) => {
               if (item.protected && !user) return null;
+              if (!user && item.path === '/') return null;
               const isActive = location.pathname === item.path;
-              
+
               return (
                 <Link
                   key={item.path}
@@ -58,10 +59,7 @@ const SimpleNavbar = () => {
                 >
                   {item.label}
                   {isActive && (
-                    <motion.div
-                      layoutId="activeTab"
-                      className="absolute -bottom-6 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-500 to-purple-500"
-                    />
+                    <div className="absolute -bottom-6 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-500 to-purple-500" />
                   )}
                 </Link>
               );
@@ -120,6 +118,7 @@ const SimpleNavbar = () => {
             <div className="p-4 space-y-2">
               {menuItems.map((item) => {
                 if (item.protected && !user) return null;
+                if (!user && item.path === '/') return null;
                 return (
                   <Link
                     key={item.path}

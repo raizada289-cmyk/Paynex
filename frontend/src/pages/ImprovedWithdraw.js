@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Plus, CheckCircle, Info, Shield } from 'lucide-react';
-import { getUser, getAccounts, addAccount, addWithdrawal, getBalance } from '../utils/storage';
+import { getAccounts, addAccount, addWithdrawal, getBalance } from '../utils/storage';
 import { useToast } from '../components/ToastProvider';
+import { useAuth } from '../utils/AuthContext';
 
 const ImprovedWithdraw = () => {
   const navigate = useNavigate();
-  const user = getUser();
+  const { user } = useAuth();
   const toast = useToast();
   const [accounts, setAccounts] = useState([]);
   const [showAddAccount, setShowAddAccount] = useState(false);
@@ -28,12 +29,8 @@ const ImprovedWithdraw = () => {
   const balance = getBalance();
 
   useEffect(() => {
-    if (!user) {
-      navigate('/login');
-    } else {
-      setAccounts(getAccounts());
-    }
-  }, [user, navigate]);
+    setAccounts(getAccounts());
+  }, []);
 
   if (!user) return null;
 

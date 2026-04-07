@@ -2,15 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { User, Mail, Calendar, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Clock, Eye, Users } from 'lucide-react';
-import { getUser, getReferralCode, generateReferralCode, getDeposits, getWithdrawals } from '../utils/storage';
+import { getReferralCode, generateReferralCode, getDeposits, getWithdrawals } from '../utils/storage';
 import { getReferralStats } from '../utils/referralSystem';
 import { startTransactionSimulator } from '../utils/transactionSimulator';
 import { useBalance } from '../utils/useBalance';
+import { useAuth } from '../utils/AuthContext';
 import TransactionModal from '../components/TransactionModal';
 
 const Profile = () => {
   const navigate = useNavigate();
-  const user = getUser();
+  const { user } = useAuth();
   const [referralCode, setReferralCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [deposits, setDeposits] = useState([]);
@@ -31,23 +32,18 @@ const Profile = () => {
   };
 
   useEffect(() => {
-    if (!user) {
-      navigate('/login');
-    } else {
-      let code = getReferralCode();
-      if (!code) {
-        code = generateReferralCode(user.userId);
-      }
-      setReferralCode(code);
-      refreshData();
-
-      // Start transaction simulator
-      const stopSimulator = startTransactionSimulator(refreshData);
-      
-      return () => stopSimulator();
+    if (!user) return;
+    let code = getReferralCode();
+    if (!code) {
+      code = generateReferralCode(user.userId);
     }
+    setReferralCode(code);
+    refreshData();
+
+    const stopSimulator = startTransactionSimulator(refreshData);
+    return () => stopSimulator();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, navigate]);
+  }, [user]);
 
   if (!user) return null;
 
