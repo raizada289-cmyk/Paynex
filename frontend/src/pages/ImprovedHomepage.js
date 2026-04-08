@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Shield, CheckCircle } from 'lucide-react';
+import { ArrowRight, Shield, CheckCircle, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { generateRecentWithdrawals, getWeightedMethod } from '../utils/mockData';
+import { generateRecentWithdrawals } from '../utils/mockData';
 
 const RATES = {
   UPI: 106,
@@ -18,59 +18,81 @@ const isNightTime = () => {
 };
 
 const getRandomDelay = () => {
-  if (isNightTime()) {
-    return Math.floor(Math.random() * 20001) + 20000; // 20-40s
-  }
-  return Math.floor(Math.random() * 18001) + 2000; // 2-20s
+  if (isNightTime()) return Math.floor(Math.random() * 20001) + 20000;
+  return Math.floor(Math.random() * 18001) + 2000;
 };
 
-const getRandomAmount = () => {
-  // Weighted distribution: mostly small, some medium, few large
-  const roll = Math.random();
-  if (roll < 0.35) {
-    // 35% small: ₹1,100 - ₹3,500
-    return Math.floor(Math.random() * 2401) + 1100;
-  } else if (roll < 0.65) {
-    // 30% medium-small: ₹3,500 - ₹8,000
-    return Math.floor(Math.random() * 4501) + 3500;
-  } else if (roll < 0.85) {
-    // 20% medium: ₹8,000 - ₹20,000
-    return Math.floor(Math.random() * 12001) + 8000;
-  } else if (isNightTime()) {
-    // 15% large (night): ₹20,000 - ₹65,000
-    return Math.floor(Math.random() * 45001) + 20000;
-  } else {
-    // 15% large (day): ₹12,000 - ₹45,000
-    return Math.floor(Math.random() * 33001) + 12000;
+const getMethod = () => {
+  const r = Math.random();
+  if (r < 0.60) return 'UPI';
+  if (r < 0.90) return 'IMPS';
+  return 'CDM';
+};
+
+const getAmountForMethod = (method) => {
+  switch (method) {
+    case 'UPI': return Math.floor(Math.random() * (30000 - 1100 + 1)) + 1100;
+    case 'IMPS': return Math.floor(Math.random() * (70000 - 30000 + 1)) + 30000;
+    case 'CDM': return Math.floor(Math.random() * (80000 - 50000 + 1)) + 50000;
+    default: return 1100;
   }
+};
+
+const getTimeAgo = (idx) => {
+  const mins = [1, 2, 3, 5, 7, 10, 14, 18, 22, 28, 35, 42, 55];
+  const m = mins[idx % mins.length] + Math.floor(Math.random() * 3);
+  return m < 60 ? `${m} min ago` : `${Math.floor(m / 60)}h ago`;
+};
+
+const getTxCount = () => {
+  const BASE = 9000;
+  const KEY = 'paynex_tx_counter';
+  const now = Math.floor(Date.now() / 86400000);
+  const stored = localStorage.getItem(KEY);
+  if (stored) {
+    const { count, day } = JSON.parse(stored);
+    const diff = now - day;
+    if (diff > 0) {
+      const next = count + diff * 100;
+      localStorage.setItem(KEY, JSON.stringify({ count: next, day: now }));
+      return next;
+    }
+    return count;
+  }
+  localStorage.setItem(KEY, JSON.stringify({ count: BASE, day: now }));
+  return BASE;
+};
+
+const buildWithdrawal = (name, idx) => {
+  const method = getMethod();
+  return {
+    name,
+    method,
+    amount: getAmountForMethod(method),
+    timeAgo: getTimeAgo(idx),
+    _uid: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  };
 };
 
 const ImprovedHomepage = () => {
   const navigate = useNavigate();
   const [usdtAmount, setUsdtAmount] = useState('');
   const [inrAmount, setInrAmount] = useState(0);
+  const [txCount] = useState(() => getTxCount());
   const allWithdrawalsRef = useRef(generateRecentWithdrawals());
   const poolIndexRef = useRef(LIST_SIZE);
+  const timeIndexRef = useRef(0);
   const [displayedWithdrawals, setDisplayedWithdrawals] = useState(() => {
     const initial = allWithdrawalsRef.current.slice(0, LIST_SIZE);
-    return initial.map((w, i) => ({
-      ...w,
-      amount: getRandomAmount(),
-      _uid: `init-${i}-${Date.now()}`
-    }));
+    return initial.map((w, i) => buildWithdrawal(w.name, i));
   });
 
   const getNextWithdrawal = useCallback(() => {
     const pool = allWithdrawalsRef.current;
     const idx = poolIndexRef.current % pool.length;
     poolIndexRef.current = idx + 1;
-    const base = pool[idx];
-    return {
-      ...base,
-      amount: getRandomAmount(),
-      method: getWeightedMethod(),
-      _uid: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-    };
+    timeIndexRef.current = 0;
+    return buildWithdrawal(pool[idx].name, 0);
   }, []);
 
   useEffect(() => {
@@ -206,7 +228,7 @@ const ImprovedHomepage = () => {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-3 gap-6">
             {[
-              { label: 'Transactions', value: '9,000+' },
+              { label: 'Transactions', value: `${txCount.toLocaleString('en-IN')}+` },
               { label: 'Users', value: '1,200+' },
               { label: 'UPI/IMPS Rate', value: `₹${RATES.UPI}` }
             ].map((stat, idx) => (
@@ -251,7 +273,7 @@ const ImprovedHomepage = () => {
                     <th className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">User</th>
                     <th className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Amount</th>
                     <th className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Method</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Status</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase">Time</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800 relative">
@@ -284,9 +306,9 @@ const ImprovedHomepage = () => {
                           </span>
                         </td>
                         <td className="px-6 py-4">
-                          <span className="flex items-center gap-2 text-green-400">
-                            <CheckCircle size={16} />
-                            Completed
+                          <span className="flex items-center gap-2 text-slate-400 text-sm">
+                            <Clock size={14} />
+                            {withdrawal.timeAgo}
                           </span>
                         </td>
                       </motion.tr>
