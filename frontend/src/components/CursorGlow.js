@@ -8,13 +8,13 @@ const CursorGlow = () => {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
 
-    let mouseX = -400, mouseY = -400;
-    let smoothVelX = 0, smoothVelY = 0;
-    let prevMouseX = -400, prevMouseY = -400;
-    let stretchAmt = 1;
-    let smoothAngle = 0;
-    let time = 0;
+    let mouseX = -100, mouseY = -100;
     let animId;
+
+    // Trail stores points with timestamps
+    const trail = [];
+    const MAX_POINTS = 120;
+    const FADE_MS = 4500; // 4.5 second fade
 
     const resize = () => {
       canvas.width = window.innerWidth;
@@ -29,102 +29,99 @@ const CursorGlow = () => {
     };
     window.addEventListener('mousemove', onMove);
 
-    const lerp = (a, b, t) => a + (b - a) * t;
+    let lastX = -100, lastY = -100;
 
     const draw = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      time += 0.018;
+      const now = performance.now();
 
-      // Raw velocity from cursor movement
-      const rawVelX = mouseX - prevMouseX;
-      const rawVelY = mouseY - prevMouseY;
-      prevMouseX = mouseX;
-      prevMouseY = mouseY;
-
-      // Smooth velocity for stable stretch direction
-      smoothVelX = lerp(smoothVelX, rawVelX, 0.25);
-      smoothVelY = lerp(smoothVelY, rawVelY, 0.25);
-
-      const speed = Math.sqrt(smoothVelX * smoothVelX + smoothVelY * smoothVelY);
-
-      // Smooth angle — only update when moving to prevent jitter at rest
-      if (speed > 0.5) {
-        const targetAngle = Math.atan2(smoothVelY, smoothVelX);
-        // Handle angle wrapping for smooth interpolation
-        let diff = targetAngle - smoothAngle;
-        if (diff > Math.PI) diff -= Math.PI * 2;
-        if (diff < -Math.PI) diff += Math.PI * 2;
-        smoothAngle += diff * 0.2;
+      // Add point only if cursor moved
+      const dx = mouseX - lastX;
+      const dy = mouseY - lastY;
+      if (dx * dx + dy * dy > 4) {
+        trail.push({ x: mouseX, y: mouseY, t: now });
+        lastX = mouseX;
+        lastY = mouseY;
       }
 
-      // Stretch: front stays at cursor, body elongates backward
-      const targetStretch = Math.min(1 + speed * 0.025, 1.5);
-      stretchAmt = lerp(stretchAmt, speed > 0.4 ? targetStretch : 1, 0.1);
-      const squeezeAmt = 1 / Math.sqrt(stretchAmt); // Preserve area, gentle squeeze
+      // Trim old points
+      while (trail.length > MAX_POINTS) trail.shift();
+      while (trail.length > 0 && now - trail[0].t > FADE_MS) trail.shift();
 
-      // Subtle brightness pulse
-      const pulse = 1 + Math.sin(time * 2.8) * 0.04;
+      if (trail.length < 2) {
+        animId = requestAnimationFrame(draw);
+        return;
+      }
 
-      // --- Single continuous body, always anchored at cursor ---
-      ctx.save();
-      ctx.translate(mouseX, mouseY);
-      ctx.rotate(smoothAngle);
-      ctx.scale(stretchAmt, squeezeAmt);
+      // Draw the neon trail using segments with per-segment opacity
+      for (let i = 1; i < trail.length; i++) {
+        const p0 = trail[i - 1];
+        const p1 = trail[i];
 
-      // Shift gradient center backward so the bright core hugs the front (cursor tip)
-      const backShift = -(stretchAmt - 1) * 45;
+        // Age-based fade (0 = fully faded, 1 = fully bright)
+        const age0 = 1 - (now - p0.t) / FADE_MS;
+        const age1 = 1 - (now - p1.t) / FADE_MS;
+        const alpha = Math.max(0, (age0 + age1) / 2);
 
-      // LAYER: Outer aura (soft wide glow)
-      const outerR = 130 * pulse;
-      const outer = ctx.createRadialGradient(backShift * 0.8, 0, 0, backShift * 0.8, 0, outerR);
-      outer.addColorStop(0, 'rgba(200, 80, 255, 0.32)');
-      outer.addColorStop(0.3, 'rgba(160, 60, 240, 0.20)');
-      outer.addColorStop(0.55, 'rgba(100, 80, 250, 0.10)');
-      outer.addColorStop(0.8, 'rgba(60, 100, 255, 0.04)');
-      outer.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = outer;
-      ctx.beginPath();
-      ctx.arc(backShift * 0.8, 0, outerR, 0, Math.PI * 2);
-      ctx.fill();
+        if (alpha <= 0) continue;
 
-      // LAYER: Main neon body
-      const mainR = 75 * pulse;
-      const main = ctx.createRadialGradient(backShift * 0.5, 0, 0, backShift * 0.5, 0, mainR);
-      main.addColorStop(0, 'rgba(240, 120, 255, 0.65)');
-      main.addColorStop(0.2, 'rgba(220, 100, 250, 0.50)');
-      main.addColorStop(0.45, 'rgba(180, 80, 245, 0.30)');
-      main.addColorStop(0.7, 'rgba(130, 70, 240, 0.12)');
-      main.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = main;
-      ctx.beginPath();
-      ctx.arc(backShift * 0.5, 0, mainR, 0, Math.PI * 2);
-      ctx.fill();
+        // Smooth curve using midpoints for interpolation
+        let cx, cy;
+        if (i < trail.length - 1) {
+          const p2 = trail[i + 1];
+          cx = (p1.x + p2.x) / 2;
+          cy = (p1.y + p2.y) / 2;
+        } else {
+          cx = p1.x;
+          cy = p1.y;
+        }
 
-      // LAYER: Bright neon core (always at front = 0,0 = cursor tip)
-      const coreR = 35 * pulse;
-      const core = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR);
-      core.addColorStop(0, 'rgba(255, 200, 255, 0.90)');
-      core.addColorStop(0.15, 'rgba(255, 160, 255, 0.72)');
-      core.addColorStop(0.35, 'rgba(240, 120, 250, 0.45)');
-      core.addColorStop(0.6, 'rgba(200, 90, 245, 0.18)');
-      core.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = core;
-      ctx.beginPath();
-      ctx.arc(0, 0, coreR, 0, Math.PI * 2);
-      ctx.fill();
+        // Outer glow (wide, soft)
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.quadraticCurveTo(p1.x, p1.y, cx, cy);
+        ctx.strokeStyle = `rgba(180, 60, 220, ${alpha * 0.25})`;
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
 
-      // LAYER: Hotspot (tiny intense center)
-      const hotR = 12;
-      const hot = ctx.createRadialGradient(0, 0, 0, 0, 0, hotR);
-      hot.addColorStop(0, 'rgba(255, 230, 255, 0.95)');
-      hot.addColorStop(0.5, 'rgba(255, 190, 255, 0.50)');
-      hot.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = hot;
-      ctx.beginPath();
-      ctx.arc(0, 0, hotR, 0, Math.PI * 2);
-      ctx.fill();
+        // Mid glow
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.quadraticCurveTo(p1.x, p1.y, cx, cy);
+        ctx.strokeStyle = `rgba(220, 80, 255, ${alpha * 0.5})`;
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
 
-      ctx.restore();
+        // Bright core
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.quadraticCurveTo(p1.x, p1.y, cx, cy);
+        ctx.strokeStyle = `rgba(255, 180, 255, ${alpha * 0.85})`;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+
+      // Bright dot at cursor head
+      if (trail.length > 0) {
+        const head = trail[trail.length - 1];
+        const headAge = 1 - (now - head.t) / FADE_MS;
+        if (headAge > 0) {
+          const g = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 18);
+          g.addColorStop(0, `rgba(255, 210, 255, ${headAge * 0.9})`);
+          g.addColorStop(0.3, `rgba(240, 140, 255, ${headAge * 0.5})`);
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
       animId = requestAnimationFrame(draw);
     };
@@ -149,7 +146,7 @@ const CursorGlow = () => {
         height: '100%',
         zIndex: 1,
         pointerEvents: 'none',
-        filter: 'blur(6px)',
+        filter: 'blur(1px)',
       }}
       data-testid="cursor-glow-canvas"
     />

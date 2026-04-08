@@ -42,7 +42,7 @@ Premium, realistic crypto exchange website "Paynex" for selling USDT to receive 
   - Success screen with New Deposit / View History options
 - [x] Profile deposit history shows pending deposits with yellow badge, network name, amount, TXID
 - [x] Invite Friends modal in referral section (WhatsApp, Telegram, Facebook share) - Feb 2026
-- [x] Premium cursor glow v4 (single-body neon blob, bright core locked to cursor, elastic teardrop stretch, no split, background-only) - Feb 2026
+- [x] Neon line trail cursor effect (3-layer neon stroke, quadratic curve smoothing, 4.5s fade, bright head dot, background-only) - Feb 2026
 
 ## Key Technical Details
 - Screenshot upload: filename-only stored in localStorage (not Base64) to prevent quota overflow
