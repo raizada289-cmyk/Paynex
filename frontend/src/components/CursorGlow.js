@@ -8,10 +8,9 @@ const CursorGlow = () => {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
 
-    let mouseX = -200, mouseY = -200;
-    let renderX = -200, renderY = -200;
-    let prevX = -200, prevY = -200;
-    let velX = 0, velY = 0;
+    let mouseX = -300, mouseY = -300;
+    let renderX = -300, renderY = -300;
+    let prevX = -300, prevY = -300;
     let stretchX = 1, stretchY = 1;
     let animId;
 
@@ -33,43 +32,65 @@ const CursorGlow = () => {
     const draw = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      renderX = lerp(renderX, mouseX, 0.15);
-      renderY = lerp(renderY, mouseY, 0.15);
+      renderX = lerp(renderX, mouseX, 0.22);
+      renderY = lerp(renderY, mouseY, 0.22);
 
-      velX = renderX - prevX;
-      velY = renderY - prevY;
+      const velX = renderX - prevX;
+      const velY = renderY - prevY;
       prevX = renderX;
       prevY = renderY;
 
       const speed = Math.sqrt(velX * velX + velY * velY);
-      const targetStretch = Math.min(1 + speed * 0.008, 1.2);
-      const targetSqueeze = 1 / targetStretch;
-
       const angle = Math.atan2(velY, velX);
 
-      stretchX = lerp(stretchX, speed > 0.5 ? targetStretch : 1, 0.1);
-      stretchY = lerp(stretchY, speed > 0.5 ? targetSqueeze : 1, 0.1);
+      const targetStretch = Math.min(1 + speed * 0.012, 1.3);
+      const targetSqueeze = 1 / targetStretch;
 
-      const radius = 80;
+      stretchX = lerp(stretchX, speed > 0.3 ? targetStretch : 1, 0.12);
+      stretchY = lerp(stretchY, speed > 0.3 ? targetSqueeze : 1, 0.12);
 
       ctx.save();
       ctx.translate(renderX, renderY);
       ctx.rotate(angle);
       ctx.scale(stretchX, stretchY);
 
-      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-      grad.addColorStop(0, 'rgba(100, 130, 255, 0.18)');
-      grad.addColorStop(0.3, 'rgba(140, 80, 220, 0.10)');
-      grad.addColorStop(0.6, 'rgba(60, 200, 220, 0.05)');
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-      ctx.fillStyle = grad;
+      // Outer glow — diffuse aura
+      const outerR = 120;
+      const outer = ctx.createRadialGradient(0, 0, 0, 0, 0, outerR);
+      outer.addColorStop(0, 'rgba(190, 80, 240, 0.28)');
+      outer.addColorStop(0.3, 'rgba(150, 60, 220, 0.16)');
+      outer.addColorStop(0.6, 'rgba(90, 100, 250, 0.08)');
+      outer.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = outer;
       ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Mid glow — pink/purple dominant
+      const midR = 70;
+      const mid = ctx.createRadialGradient(0, 0, 0, 0, 0, midR);
+      mid.addColorStop(0, 'rgba(220, 110, 255, 0.55)');
+      mid.addColorStop(0.3, 'rgba(190, 80, 240, 0.38)');
+      mid.addColorStop(0.55, 'rgba(140, 80, 245, 0.22)');
+      mid.addColorStop(0.8, 'rgba(100, 120, 255, 0.10)');
+      mid.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = mid;
+      ctx.beginPath();
+      ctx.arc(0, 0, midR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hot core — bright pink center
+      const coreR = 28;
+      const core = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR);
+      core.addColorStop(0, 'rgba(250, 160, 255, 0.6)');
+      core.addColorStop(0.4, 'rgba(220, 120, 250, 0.35)');
+      core.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(0, 0, coreR, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
-
       animId = requestAnimationFrame(draw);
     };
 
@@ -93,7 +114,7 @@ const CursorGlow = () => {
         height: '100%',
         zIndex: 1,
         pointerEvents: 'none',
-        filter: 'blur(30px)',
+        filter: 'blur(12px)',
       }}
       data-testid="cursor-glow-canvas"
     />
