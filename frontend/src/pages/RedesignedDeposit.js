@@ -1,18 +1,55 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Shield, Zap, CheckCircle, AlertCircle } from 'lucide-react';
-import { useToast } from '../components/ToastProvider';
+import { Copy, CheckCircle, Upload, AlertTriangle, ArrowRight, Shield, Loader2 } from 'lucide-react';
 import { useAuth } from '../utils/AuthContext';
+import { useToast } from '../components/ToastProvider';
+import { addDeposit } from '../utils/storage';
 
-const RATES = {
-  UPI: 106,
-  CDM: 103
-};
+const NETWORKS = [
+  {
+    id: 'trc20',
+    name: 'USDT (TRC20)',
+    chain: 'Tron',
+    address: 'TUFfhYjmtYyCvBfWvKDASapDZEVkyTfP7T',
+    qr: '/qr-trc20.jpeg',
+    color: 'red',
+    note: 'Lowest fees, recommended for most users'
+  },
+  {
+    id: 'erc20',
+    name: 'USDT (ERC20)',
+    chain: 'Ethereum',
+    address: '0xCa28ce0fE01682D9d8C65536A70f01017B45A0dC',
+    qr: '/qr-erc20.jpeg',
+    color: 'blue',
+    note: 'Ethereum mainnet — higher gas fees'
+  },
+  {
+    id: 'bep20',
+    name: 'USDT (BEP20)',
+    chain: 'BSC',
+    address: '0xCa28ce0fE01682D9d8C65536A70f01017B45A0dC',
+    qr: '/qr-bep20.jpeg',
+    color: 'yellow',
+    note: 'Binance Smart Chain — low fees'
+  },
+  {
+    id: 'sol',
+    name: 'USDT (SOL)',
+    chain: 'Solana',
+    address: '6wMyjFfPUoLD93YRZWFpXmydesT1QZNA4hdLfCWWeeTt',
+    qr: '/qr-sol.jpeg',
+    color: 'purple',
+    note: 'Solana network — fast & low fees'
+  }
+];
 
-const MIN_AMOUNTS = {
-  UPI: 10,
-  CDM: 500
+const colorMap = {
+  red: { bg: 'bg-red-500/10', border: 'border-red-500/40', text: 'text-red-400', hover: 'hover:border-red-500', activeBg: 'bg-red-500/20' },
+  blue: { bg: 'bg-blue-500/10', border: 'border-blue-500/40', text: 'text-blue-400', hover: 'hover:border-blue-500', activeBg: 'bg-blue-500/20' },
+  yellow: { bg: 'bg-yellow-500/10', border: 'border-yellow-500/40', text: 'text-yellow-400', hover: 'hover:border-yellow-500', activeBg: 'bg-yellow-500/20' },
+  purple: { bg: 'bg-purple-500/10', border: 'border-purple-500/40', text: 'text-purple-400', hover: 'hover:border-purple-500', activeBg: 'bg-purple-500/20' }
 };
 
 const RedesignedDeposit = () => {
@@ -20,268 +57,305 @@ const RedesignedDeposit = () => {
   const { user } = useAuth();
   const toast = useToast();
 
-  const [step, setStep] = useState(1);
-  const [selectedType, setSelectedType] = useState(null);
-  const [usdtAmount, setUsdtAmount] = useState('');
-  const [inrAmount, setInrAmount] = useState(0);
-  const [validationError, setValidationError] = useState('');
-  const [shakeTriggered, setShakeTriggered] = useState(false);
-  const debounceRef = useRef(null);
-
-  // Debounced validation — 400ms after user stops typing
-  const runValidation = useCallback((val, type) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      const parsed = parseFloat(val);
-      if (type && val && parsed > 0 && parsed < MIN_AMOUNTS[type]) {
-        setValidationError(`Minimum deposit is ${MIN_AMOUNTS[type]} USDT`);
-        setShakeTriggered(true);
-        setTimeout(() => setShakeTriggered(false), 450);
-      } else {
-        setValidationError('');
-      }
-    }, 400);
-  }, []);
-
-  // INR calculation is instant, validation is debounced
-  const handleAmountChange = (e) => {
-    const val = e.target.value;
-    setUsdtAmount(val);
-    const parsed = parseFloat(val);
-    setInrAmount(parsed > 0 && selectedType ? parsed * RATES[selectedType] : 0);
-    runValidation(val, selectedType);
-  };
-
-  // Clear debounce on unmount
-  useEffect(() => {
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, []);
+  const [step, setStep] = useState('select'); // select | loading | details | success
+  const [selectedNetwork, setSelectedNetwork] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [txid, setTxid] = useState('');
+  const [screenshot, setScreenshot] = useState(null);
+  const [screenshotName, setScreenshotName] = useState('');
 
   if (!user) return null;
 
-  const parsedAmount = parseFloat(usdtAmount) || 0;
-  const minForType = selectedType ? MIN_AMOUNTS[selectedType] : 0;
-  const isValid = parsedAmount >= minForType && parsedAmount > 0;
-
-  const handleTypeSelect = (type) => {
-    setSelectedType(type);
-    setUsdtAmount('');
-    setInrAmount(0);
-    setValidationError('');
-    setStep(2);
+  const handleNetworkSelect = (network) => {
+    setSelectedNetwork(network);
+    setStep('loading');
+    setTimeout(() => setStep('details'), 1500);
   };
 
-  const handleProceed = () => {
-    if (!isValid) return;
-    toast.success('Redirecting to payment...');
-    setTimeout(() => {
-      navigate('/');
-    }, 1500);
+  const handleCopy = () => {
+    if (!selectedNetwork) return;
+    navigator.clipboard.writeText(selectedNetwork.address);
+    setCopied(true);
+    toast.success('Address copied!');
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleScreenshot = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('File must be under 5MB');
+      return;
+    }
+    setScreenshotName(file.name);
+    const reader = new FileReader();
+    reader.onload = (ev) => setScreenshot(ev.target.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!amount || !txid || !screenshot) {
+      toast.error('Please fill all fields');
+      return;
+    }
+    const parsedAmount = parseFloat(amount);
+    if (parsedAmount <= 0 || isNaN(parsedAmount)) {
+      toast.error('Enter a valid amount');
+      return;
+    }
+
+    addDeposit({
+      userId: user.userId,
+      amount: parsedAmount,
+      network: selectedNetwork.id,
+      networkName: selectedNetwork.name,
+      txid,
+      screenshot,
+      status: 'Pending',
+      inrAmount: Math.floor(parsedAmount * 106)
+    });
+
+    setStep('success');
+  };
+
+  const handleReset = () => {
+    setStep('select');
+    setSelectedNetwork(null);
+    setAmount('');
+    setTxid('');
+    setScreenshot(null);
+    setScreenshotName('');
+    setCopied(false);
   };
 
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8" data-testid="redesigned-deposit-page">
-      <div className="max-w-4xl mx-auto">
+    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8" data-testid="deposit-page">
+      <div className="max-w-3xl mx-auto">
         <h1 className="text-3xl font-bold text-white mb-2" style={{ fontFamily: 'Outfit, sans-serif' }}>
-          Sell USDT
+          Deposit USDT
         </h1>
-        <p className="text-slate-400 mb-8">Choose your withdrawal method and amount</p>
+        <p className="text-slate-400 mb-8">Select a network and send USDT to the provided address</p>
 
         <AnimatePresence mode="wait">
-          {step === 1 && (
-            <motion.div
-              key="step1"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-            >
-              <h2 className="text-xl font-semibold text-white mb-6">Step 1: Select Withdrawal Type</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <motion.button
-                  onClick={() => handleTypeSelect('UPI')}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="relative group overflow-hidden"
-                  data-testid="deposit-type-upi"
-                >
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-500/30 to-blue-600/30 rounded-2xl blur-xl group-hover:blur-2xl transition-all" />
-                  <div className="relative bg-slate-900 border-2 border-blue-500/50 hover:border-blue-500 rounded-2xl p-8 transition-all">
-                    <div className="text-4xl font-bold text-blue-400 mb-3">UPI</div>
-                    <div className="text-white text-2xl font-bold mb-2" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-                      ₹{RATES.UPI}
-                    </div>
-                    <div className="text-slate-400 text-sm mb-4">per USDT</div>
-                    <div className="flex items-center gap-2 text-green-400 text-sm">
-                      <CheckCircle size={16} />
-                      Min 10 USDT · Instant Transfer
-                    </div>
-                  </div>
-                </motion.button>
-
-                <motion.button
-                  onClick={() => handleTypeSelect('CDM')}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="relative group overflow-hidden"
-                  data-testid="deposit-type-cdm"
-                >
-                  <div className="absolute inset-0 bg-gradient-to-r from-purple-500/30 to-purple-600/30 rounded-2xl blur-xl group-hover:blur-2xl transition-all" />
-                  <div className="relative bg-slate-900 border-2 border-purple-500/50 hover:border-purple-500 rounded-2xl p-8 transition-all">
-                    <div className="text-4xl font-bold text-purple-400 mb-3">CDM</div>
-                    <div className="text-white text-2xl font-bold mb-2" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-                      ₹{RATES.CDM}
-                    </div>
-                    <div className="text-slate-400 text-sm mb-4">per USDT</div>
-                    <div className="flex items-center gap-2 text-orange-400 text-sm">
-                      <CheckCircle size={16} />
-                      Min 500 USDT
-                    </div>
-                  </div>
-                </motion.button>
+          {/* Step 1: Network Selection */}
+          {step === 'select' && (
+            <motion.div key="select" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+              <h2 className="text-lg font-semibold text-white mb-4">Select Network</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {NETWORKS.map((net) => {
+                  const c = colorMap[net.color];
+                  return (
+                    <motion.button
+                      key={net.id}
+                      onClick={() => handleNetworkSelect(net)}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      className={`${c.bg} border ${c.border} ${c.hover} rounded-2xl p-6 text-left transition-all`}
+                      data-testid={`network-${net.id}`}
+                    >
+                      <p className={`text-lg font-bold ${c.text} mb-1`}>{net.name}</p>
+                      <p className="text-slate-500 text-sm">{net.chain}</p>
+                      <p className="text-slate-600 text-xs mt-2">{net.note}</p>
+                    </motion.button>
+                  );
+                })}
               </div>
             </motion.div>
           )}
 
-          {step === 2 && (
-            <motion.div
-              key="step2"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-            >
-              <div className="mb-6">
-                <button
-                  onClick={() => {
-                    setStep(1);
-                    setSelectedType(null);
-                    setUsdtAmount('');
-                    setInrAmount(0);
-                    setValidationError('');
-                  }}
-                  className="text-slate-400 hover:text-white text-sm"
-                  data-testid="deposit-change-type"
-                >
-                  ← Change Type
-                </button>
+          {/* Loading */}
+          {step === 'loading' && (
+            <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col items-center justify-center py-20">
+              <Loader2 size={48} className="text-blue-500 animate-spin mb-4" />
+              <p className="text-slate-300 text-lg font-medium">Preparing deposit details...</p>
+              <p className="text-slate-500 text-sm mt-1">{selectedNetwork?.name}</p>
+            </motion.div>
+          )}
+
+          {/* Step 2: Deposit Details + Form */}
+          {step === 'details' && selectedNetwork && (
+            <motion.div key="details" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+              <button
+                onClick={handleReset}
+                className="text-slate-400 hover:text-white text-sm mb-6 transition-colors"
+                data-testid="deposit-change-network"
+              >
+                ← Change Network
+              </button>
+
+              {/* Network badge */}
+              <div className="flex items-center gap-3 mb-6">
+                <span className={`px-4 py-2 rounded-full font-bold text-sm ${colorMap[selectedNetwork.color].activeBg} ${colorMap[selectedNetwork.color].text} border ${colorMap[selectedNetwork.color].border}`}>
+                  {selectedNetwork.name}
+                </span>
               </div>
 
-              <div className="relative group mb-8">
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/30 to-purple-500/30 rounded-3xl blur-2xl group-hover:blur-3xl transition-all" />
-                <div className="relative bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl p-8">
-                  <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-xl font-semibold text-white">Step 2: Enter Amount</h2>
-                    <span className={`px-4 py-2 rounded-full font-bold ${
-                      selectedType === 'UPI' 
-                        ? 'bg-blue-500/20 text-blue-400 border border-blue-500/50'
-                        : 'bg-purple-500/20 text-purple-400 border border-purple-500/50'
-                    }`}>
-                      {selectedType} @ ₹{RATES[selectedType]}
-                    </span>
+              {/* QR + Address Card */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-6" data-testid="deposit-details-card">
+                <div className="flex flex-col md:flex-row gap-6 items-center">
+                  {/* QR Code */}
+                  <div className="bg-white rounded-xl p-3 flex-shrink-0" data-testid="deposit-qr">
+                    <img
+                      src={selectedNetwork.qr}
+                      alt={`${selectedNetwork.name} QR Code`}
+                      className="w-48 h-48 object-contain"
+                    />
                   </div>
 
-                  {/* USDT Input — no key remount, shake via CSS class */}
-                  <div className="mb-6">
-                    <label className="block text-slate-400 text-sm font-medium mb-3">USDT Amount</label>
-                    <div className={shakeTriggered ? 'animate-shake' : ''}>
+                  {/* Address + Instructions */}
+                  <div className="flex-1 w-full">
+                    <p className="text-slate-400 text-sm mb-2">Wallet Address</p>
+                    <div className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 mb-3 flex items-center gap-3">
+                      <p className="text-white text-sm font-medium break-all flex-1" style={{ fontFamily: 'JetBrains Mono, monospace' }} data-testid="deposit-address">
+                        {selectedNetwork.address}
+                      </p>
+                      <button
+                        onClick={handleCopy}
+                        className="bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 p-2 rounded-lg flex-shrink-0 transition-colors"
+                        data-testid="deposit-copy-address"
+                      >
+                        {copied ? <CheckCircle size={18} /> : <Copy size={18} />}
+                      </button>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle size={14} className="text-yellow-500 mt-0.5 flex-shrink-0" />
+                        <p className="text-yellow-400 text-xs">Send only USDT on <span className="font-bold">{selectedNetwork.chain}</span> network</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle size={14} className="text-red-500 mt-0.5 flex-shrink-0" />
+                        <p className="text-red-400 text-xs">Wrong network may result in permanent loss of funds</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <Shield size={14} className="text-slate-500 mt-0.5 flex-shrink-0" />
+                        <p className="text-slate-500 text-xs">{selectedNetwork.note}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Deposit Form */}
+              <form onSubmit={handleSubmit} className="bg-slate-900 border border-slate-800 rounded-2xl p-6" data-testid="deposit-form">
+                <h3 className="text-white font-semibold mb-4">Submit Deposit Proof</h3>
+                <div className="space-y-4">
+                  {/* Amount */}
+                  <div>
+                    <label className="block text-slate-300 mb-2 text-sm font-medium">Amount (USDT)</label>
+                    <input
+                      type="number"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      placeholder="Enter USDT amount"
+                      min="1"
+                      step="0.01"
+                      required
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                      style={{ fontFamily: 'JetBrains Mono, monospace' }}
+                      data-testid="deposit-amount-input"
+                    />
+                    {amount && parseFloat(amount) > 0 && (
+                      <p className="text-slate-500 text-xs mt-1">
+                        ≈ ₹{Math.floor(parseFloat(amount) * 106).toLocaleString('en-IN')} INR
+                      </p>
+                    )}
+                  </div>
+
+                  {/* TXID */}
+                  <div>
+                    <label className="block text-slate-300 mb-2 text-sm font-medium">Transaction ID (TXID / Hash)</label>
+                    <input
+                      type="text"
+                      value={txid}
+                      onChange={(e) => setTxid(e.target.value)}
+                      placeholder="Paste your transaction hash"
+                      required
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                      style={{ fontFamily: 'JetBrains Mono, monospace' }}
+                      data-testid="deposit-txid-input"
+                    />
+                  </div>
+
+                  {/* Screenshot Upload */}
+                  <div>
+                    <label className="block text-slate-300 mb-2 text-sm font-medium">Payment Screenshot</label>
+                    <label
+                      className="w-full bg-slate-950 border border-dashed border-slate-700 hover:border-blue-500 rounded-xl px-4 py-6 flex flex-col items-center justify-center cursor-pointer transition-colors"
+                      data-testid="deposit-screenshot-upload"
+                    >
                       <input
-                        type="number"
-                        value={usdtAmount}
-                        onChange={handleAmountChange}
-                        placeholder="0.00"
-                        min="0"
-                        step="0.01"
-                        data-testid="deposit-amount-input"
-                        className={`w-full bg-slate-950 rounded-xl px-6 py-5 text-white text-3xl font-bold focus:outline-none transition-colors ${
-                          validationError
-                            ? 'border-2 border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                            : 'border border-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20'
-                        }`}
-                        style={{ fontFamily: 'JetBrains Mono, monospace' }}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleScreenshot}
+                        className="hidden"
+                        required={!screenshot}
                       />
-                    </div>
-                    <AnimatePresence>
-                      {validationError && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -4 }}
-                          transition={{ duration: 0.15 }}
-                          className="flex items-center gap-2 mt-2"
-                          data-testid="deposit-validation-error"
-                        >
-                          <AlertCircle size={14} className="text-red-400 flex-shrink-0" />
-                          <span className="text-red-400 text-sm font-medium">{validationError}</span>
-                        </motion.div>
+                      {screenshot ? (
+                        <div className="flex items-center gap-3">
+                          <CheckCircle size={20} className="text-green-400" />
+                          <span className="text-green-400 text-sm font-medium">{screenshotName}</span>
+                        </div>
+                      ) : (
+                        <>
+                          <Upload size={24} className="text-slate-500 mb-2" />
+                          <p className="text-slate-400 text-sm">Click to upload screenshot</p>
+                          <p className="text-slate-600 text-xs mt-1">PNG, JPG up to 5MB</p>
+                        </>
                       )}
-                    </AnimatePresence>
-                  </div>
-
-                  <div className="flex justify-center mb-6">
-                    <div className="bg-slate-800 rounded-full p-3">
-                      <ArrowRight className="text-blue-400 rotate-90" size={24} />
-                    </div>
-                  </div>
-
-                  <div className="mb-8">
-                    <label className="block text-slate-400 text-sm font-medium mb-3">You Receive</label>
-                    <div className={`rounded-xl px-6 py-5 transition-all ${
-                      validationError
-                        ? 'bg-red-600/10 border border-red-500/30'
-                        : 'bg-gradient-to-r from-green-600/20 to-emerald-600/20 border border-green-500/30'
-                    }`}>
-                      <div className="text-white text-4xl font-bold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-                        ₹{inrAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                      </div>
-                      <div className={`text-sm mt-2 ${validationError ? 'text-red-400' : 'text-green-400'}`}>
-                        INR (Indian Rupees)
-                      </div>
-                    </div>
+                    </label>
                   </div>
 
                   <button
-                    onClick={handleProceed}
-                    disabled={!isValid}
-                    data-testid="deposit-proceed-button"
-                    className={`w-full py-5 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all ${
-                      isValid
-                        ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:shadow-2xl hover:shadow-green-500/30 cursor-pointer'
+                    type="submit"
+                    disabled={!amount || !txid || !screenshot}
+                    className={`w-full py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all ${
+                      amount && txid && screenshot
+                        ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:shadow-2xl hover:shadow-green-500/20 cursor-pointer'
                         : 'bg-slate-700 text-slate-400 opacity-50 cursor-not-allowed'
                     }`}
+                    data-testid="deposit-confirm-button"
                   >
-                    Proceed to Payment
+                    Confirm Deposit
                     <ArrowRight size={20} />
                   </button>
                 </div>
-              </div>
+              </form>
+            </motion.div>
+          )}
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 flex items-center gap-3">
-                  <div className="bg-blue-500/10 p-3 rounded-lg">
-                    <Zap className="text-blue-400" size={24} />
-                  </div>
-                  <div>
-                    <div className="text-white font-semibold text-sm">Instant Auto Deposit</div>
-                    <div className="text-slate-400 text-xs">Automatic processing</div>
-                  </div>
-                </div>
-                <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 flex items-center gap-3">
-                  <div className="bg-green-500/10 p-3 rounded-lg">
-                    <Shield className="text-green-400" size={24} />
-                  </div>
-                  <div>
-                    <div className="text-white font-semibold text-sm">Secure Network</div>
-                    <div className="text-slate-400 text-xs">Bank-grade security</div>
-                  </div>
-                </div>
-                <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 flex items-center gap-3">
-                  <div className="bg-purple-500/10 p-3 rounded-lg">
-                    <CheckCircle className="text-purple-400" size={24} />
-                  </div>
-                  <div>
-                    <div className="text-white font-semibold text-sm">Fast Processing</div>
-                    <div className="text-slate-400 text-xs">5-10 minutes</div>
-                  </div>
-                </div>
+          {/* Success */}
+          {step === 'success' && (
+            <motion.div key="success" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center py-16">
+              <div className="bg-green-500/10 w-20 h-20 rounded-full flex items-center justify-center mb-6">
+                <CheckCircle className="text-green-400" size={40} />
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-3" style={{ fontFamily: 'Outfit, sans-serif' }} data-testid="deposit-success-heading">
+                Deposit Submitted!
+              </h2>
+              <p className="text-slate-400 text-center max-w-md mb-2">
+                Your deposit request has been submitted successfully.
+              </p>
+              <p className="text-slate-500 text-center text-sm max-w-md mb-8">
+                Our team will verify and confirm your deposit shortly.
+              </p>
+              <div className="flex gap-4">
+                <button
+                  onClick={handleReset}
+                  className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-xl font-semibold transition-colors"
+                  data-testid="deposit-new-button"
+                >
+                  New Deposit
+                </button>
+                <button
+                  onClick={() => navigate('/profile')}
+                  className="bg-slate-800 hover:bg-slate-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors"
+                  data-testid="deposit-view-history"
+                >
+                  View History
+                </button>
               </div>
             </motion.div>
           )}
