@@ -148,7 +148,7 @@ const Profile = () => {
                   </div>
                   <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageUpload} className="hidden" data-testid="profile-image-input" />
                 </div>
-                {user.name && <p className="text-white font-semibold text-lg">{user.name}</p>}
+                {user.name && <p className="text-white font-bold text-xl" data-testid="profile-name">{user.name}</p>}
                 <div className="flex items-center gap-2 mt-1">
                   <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
                   <span className="text-green-400 text-sm font-medium">Active</span>
@@ -161,7 +161,7 @@ const Profile = () => {
                 </div>
                 <div className="flex items-center gap-3 bg-slate-950 rounded-lg px-4 py-2.5">
                   <Wallet className="text-slate-500" size={16} />
-                  <span className="text-slate-300 text-sm" style={{ fontFamily: 'JetBrains Mono, monospace' }} data-testid="profile-user-id">{user.userId}</span>
+                  <span className="text-slate-300 text-sm" style={{ fontFamily: 'JetBrains Mono, monospace' }} data-testid="profile-user-id">User ID: {user.userId}</span>
                 </div>
               </div>
             </div>

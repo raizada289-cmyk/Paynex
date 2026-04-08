@@ -25,10 +25,24 @@ const getRandomDelay = () => {
 };
 
 const getRandomAmount = () => {
-  if (isNightTime()) {
-    return Math.floor(Math.random() * (95000 - 30000 + 1)) + 30000; // ₹30k-95k night only
+  // Weighted distribution: mostly small, some medium, few large
+  const roll = Math.random();
+  if (roll < 0.35) {
+    // 35% small: ₹1,100 - ₹3,500
+    return Math.floor(Math.random() * 2401) + 1100;
+  } else if (roll < 0.65) {
+    // 30% medium-small: ₹3,500 - ₹8,000
+    return Math.floor(Math.random() * 4501) + 3500;
+  } else if (roll < 0.85) {
+    // 20% medium: ₹8,000 - ₹20,000
+    return Math.floor(Math.random() * 12001) + 8000;
+  } else if (isNightTime()) {
+    // 15% large (night): ₹20,000 - ₹65,000
+    return Math.floor(Math.random() * 45001) + 20000;
+  } else {
+    // 15% large (day): ₹12,000 - ₹45,000
+    return Math.floor(Math.random() * 33001) + 12000;
   }
-  return Math.floor(Math.random() * (75000 - 1500 + 1)) + 1500; // ₹1.5k-75k day mixed
 };
 
 const ImprovedHomepage = () => {
