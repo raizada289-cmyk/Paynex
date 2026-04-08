@@ -366,7 +366,7 @@ const Profile = () => {
           <AnimatePresence>
             {showInviteModal && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4" onClick={() => { setShowInviteModal(false); setCopiedModalLink(false); }} data-testid="invite-modal-overlay">
-                <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} onClick={e => e.stopPropagation()} className="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full relative" data-testid="invite-modal">
+                <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} onClick={e => e.stopPropagation()} className="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full relative max-h-[90vh] overflow-y-auto" data-testid="invite-modal">
                   <button onClick={() => { setShowInviteModal(false); setCopiedModalLink(false); }} className="absolute top-4 right-4 text-slate-500 hover:text-white transition-colors" data-testid="invite-modal-close">
                     <X size={20} />
                   </button>

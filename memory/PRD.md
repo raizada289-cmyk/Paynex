@@ -41,6 +41,7 @@ Premium, realistic crypto exchange website "Paynex" for selling USDT to receive 
   - INR conversion display (amount * 106)
   - Success screen with New Deposit / View History options
 - [x] Profile deposit history shows pending deposits with yellow badge, network name, amount, TXID
+- [x] Invite Friends modal in referral section (WhatsApp, Telegram, Facebook share) - Feb 2026
 
 ## Key Technical Details
 - Screenshot upload: filename-only stored in localStorage (not Base64) to prevent quota overflow
