@@ -38,7 +38,7 @@ const ImprovedWithdraw = () => {
     toast.success('Withdrawal request submitted successfully!');
     setShowSuccess(true);
     setTimeout(() => {
-      navigate('/dashboard');
+      navigate('/');
     }, 3000);
   };
 
@@ -63,14 +63,6 @@ const ImprovedWithdraw = () => {
   return (
     <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8" data-testid="withdraw-page">
       <div className="max-w-4xl mx-auto">
-        <button
-          onClick={() => navigate('/dashboard')}
-          className="text-slate-400 hover:text-white mb-6 transition-colors"
-          data-testid="withdraw-back-button"
-        >
-          ← Back to Dashboard
-        </button>
-
         <h1 className="text-3xl font-bold text-white mb-2" style={{ fontFamily: 'Outfit, sans-serif' }}>
           Withdraw INR
         </h1>

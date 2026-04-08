@@ -1,56 +1,64 @@
-// Referral reward system
-
 import { getBalance, saveBalance } from './storage';
 
 const REFERRAL_STORAGE_KEY = 'paynex_referrals';
-const REWARD_PER_REFERRAL = 100; // ₹100 per referral
+const REFERRAL_REWARD_PERCENT = 5;
 
-// Get all referrals
 export const getReferrals = () => {
   const referrals = localStorage.getItem(REFERRAL_STORAGE_KEY);
   return referrals ? JSON.parse(referrals) : [];
 };
 
-// Save referrals
 export const saveReferrals = (referrals) => {
   localStorage.setItem(REFERRAL_STORAGE_KEY, JSON.stringify(referrals));
 };
 
-// Add a new referral
-export const addReferral = (referrerUserId, newUserEmail) => {
+// Look up which user owns a given referral code
+export const findReferrerByCode = (code) => {
+  const allUsers = JSON.parse(localStorage.getItem('paynex_all_users') || '[]');
+  return allUsers.find(u => u.referralCode === code) || null;
+};
+
+// Save user to the global user directory (for referral lookups)
+export const registerUserInDirectory = (user) => {
+  const allUsers = JSON.parse(localStorage.getItem('paynex_all_users') || '[]');
+  if (!allUsers.find(u => u.userId === user.userId)) {
+    allUsers.push({ userId: user.userId, email: user.email, referralCode: user.referralCode });
+    localStorage.setItem('paynex_all_users', JSON.stringify(allUsers));
+  }
+};
+
+// Award referral: 5% of first deposit INR amount
+export const addReferral = (referrerUserId, newUserEmail, firstDepositINR) => {
   const referrals = getReferrals();
+  const rewardAmount = Math.floor(firstDepositINR * REFERRAL_REWARD_PERCENT / 100);
+
   const newReferral = {
     id: Date.now().toString(),
     referrerUserId,
     newUserEmail,
     timestamp: new Date().toISOString(),
-    rewardAmount: REWARD_PER_REFERRAL,
-    rewardClaimed: false
+    rewardAmount,
+    firstDepositINR,
+    rewardClaimed: true
   };
-  
+
   referrals.push(newReferral);
   saveReferrals(referrals);
-  
-  // Add reward to balance
+
   const currentBalance = getBalance();
-  saveBalance(currentBalance + REWARD_PER_REFERRAL);
-  
+  saveBalance(currentBalance + rewardAmount);
+
   return newReferral;
 };
 
-// Get referrals by user
 export const getUserReferrals = (userId) => {
-  const referrals = getReferrals();
-  return referrals.filter(ref => ref.referrerUserId === userId);
+  return getReferrals().filter(ref => ref.referrerUserId === userId);
 };
 
-// Calculate total rewards
 export const getTotalRewards = (userId) => {
-  const userReferrals = getUserReferrals(userId);
-  return userReferrals.reduce((total, ref) => total + ref.rewardAmount, 0);
+  return getUserReferrals(userId).reduce((total, ref) => total + ref.rewardAmount, 0);
 };
 
-// Get referral stats
 export const getReferralStats = (userId) => {
   const userReferrals = getUserReferrals(userId);
   return {

@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate, Link } from 'react-router-dom';
-import { Mail, Lock, ArrowRight, User, ShieldCheck, KeyRound, CheckSquare } from 'lucide-react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { Mail, Lock, ArrowRight, User, ShieldCheck, KeyRound, CheckSquare, Gift } from 'lucide-react';
 import { generateUserId } from '../utils/storage';
 import { useAuth } from '../utils/AuthContext';
+import { findReferrerByCode } from '../utils/referralSystem';
 
 const OTP_LENGTH = 6;
 
@@ -59,10 +60,13 @@ const OtpInput = ({ value, onChange }) => {
 
 const Register = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { login } = useAuth();
   const [step, setStep] = useState(1);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [referralInput, setReferralInput] = useState('');
+  const [referralError, setReferralError] = useState('');
   const [captchaChecked, setCaptchaChecked] = useState(false);
   const [captchaLoading, setCaptchaLoading] = useState(false);
   const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(''));
@@ -71,6 +75,12 @@ const Register = () => {
   const [error, setError] = useState('');
   const [otpTimer, setOtpTimer] = useState(0);
   const [otpSent, setOtpSent] = useState(false);
+
+  // Auto-fill referral code from URL ?ref=CODE
+  useEffect(() => {
+    const ref = searchParams.get('ref');
+    if (ref) setReferralInput(ref);
+  }, [searchParams]);
 
   const handleCaptchaClick = () => {
     if (captchaChecked || captchaLoading) return;
@@ -91,9 +101,18 @@ const Register = () => {
   const handleStep1 = (e) => {
     e.preventDefault();
     setError('');
+    setReferralError('');
     if (!name.trim()) { setError('Please enter your name'); return; }
     if (!email.trim()) { setError('Please enter your email'); return; }
     if (!captchaChecked) { setError('Please complete the CAPTCHA'); return; }
+    // Validate referral code if entered
+    if (referralInput.trim()) {
+      const referrer = findReferrerByCode(referralInput.trim());
+      if (!referrer) {
+        setReferralError('Invalid referral code');
+        return;
+      }
+    }
     setOtpSent(true);
     setOtpTimer(60);
     setStep(2);
@@ -113,14 +132,15 @@ const Register = () => {
     if (password.length < 6) { setError('Password must be at least 6 characters'); return; }
     if (password !== confirmPassword) { setError('Passwords do not match'); return; }
     const userId = generateUserId();
-    const user = {
+    const userData = {
       email,
       name,
       userId,
       joinDate: new Date().toISOString(),
-      isAuthenticated: true
+      isAuthenticated: true,
+      referredBy: referralInput.trim() || null
     };
-    login(user);
+    login(userData);
     navigate('/');
   };
 
@@ -202,6 +222,33 @@ const Register = () => {
                       className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
                     />
                   </div>
+                </div>
+
+                {/* Referral Code (Optional) */}
+                <div>
+                  <label className="block text-slate-300 mb-2 text-sm font-medium">
+                    Referral Code <span className="text-slate-600">(optional)</span>
+                  </label>
+                  <div className="relative">
+                    <Gift className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
+                    <input
+                      data-testid="register-referral-input"
+                      type="text"
+                      value={referralInput}
+                      onChange={e => { setReferralInput(e.target.value); setReferralError(''); }}
+                      placeholder="Enter referral code"
+                      className={`w-full bg-slate-950 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none transition-all ${
+                        referralError
+                          ? 'border-2 border-red-500 focus:border-red-500'
+                          : 'border border-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500'
+                      }`}
+                    />
+                  </div>
+                  {referralError && (
+                    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-red-400 text-xs mt-1" data-testid="register-referral-error">
+                      {referralError}
+                    </motion.p>
+                  )}
                 </div>
 
                 {/* CAPTCHA Checkbox */}

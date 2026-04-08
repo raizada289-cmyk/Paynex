@@ -19,7 +19,7 @@ const SimpleNavbar = () => {
   };
 
   const menuItems = [
-    { label: 'Home', path: '/' },
+    { label: 'Dashboard', path: '/' },
     { label: 'Deposit', path: '/deposit', protected: true },
     { label: 'Withdraw', path: '/withdraw', protected: true },
     { label: 'Profile', path: '/profile', protected: true }

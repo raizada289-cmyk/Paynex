@@ -16,12 +16,20 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   }, []);
 
+  const updateUser = useCallback((updates) => {
+    setUser(prev => {
+      const updated = { ...prev, ...updates };
+      storeUser(updated);
+      return updated;
+    });
+  }, []);
+
   const refreshUser = useCallback(() => {
     setUser(getStoredUser());
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, login, logout, updateUser, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

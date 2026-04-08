@@ -75,21 +75,13 @@ const RedesignedDeposit = () => {
     if (!isValid) return;
     toast.success('Redirecting to payment...');
     setTimeout(() => {
-      navigate('/dashboard');
+      navigate('/');
     }, 1500);
   };
 
   return (
     <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8" data-testid="redesigned-deposit-page">
       <div className="max-w-4xl mx-auto">
-        <button
-          onClick={() => navigate('/dashboard')}
-          className="text-slate-400 hover:text-white mb-6 transition-colors"
-          data-testid="deposit-back-button"
-        >
-          ← Back to Dashboard
-        </button>
-
         <h1 className="text-3xl font-bold text-white mb-2" style={{ fontFamily: 'Outfit, sans-serif' }}>
           Sell USDT
         </h1>
