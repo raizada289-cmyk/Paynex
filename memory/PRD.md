@@ -11,35 +11,45 @@ Premium, realistic crypto exchange website "Paynex" for selling USDT to receive 
 
 ## Key Routes
 - `/` — Home page (calculator, rates, animated withdrawal table)
-- `/deposit` — Sell USDT deposit page
+- `/deposit` — Manual USDT deposit (4-network selection with QR codes)
 - `/withdraw` — Withdraw INR page
 - `/profile` — Profile, saved accounts, referral, transaction history
 - `/login` — Login page
 - `/register` — Multi-step registration (supports ?ref= param)
 - `/forgot-password` — 3-step password reset
-- `/home` — Homepage with calculator + animated withdrawal table
 
 ## Completed Features
-- [x] Clean Dashboard at / with balance card + 3 quick action cards
-- [x] Top navbar: Dashboard/Deposit/Withdraw/Profile/Logout (no Back to Dashboard buttons)
+- [x] Clean Home page with balance card + quick actions + animated withdrawal table
+- [x] Top navbar: Home/Deposit/Withdraw/Profile/Logout
 - [x] Reactive AuthContext with ProtectedRoute/GuestRoute
-- [x] Profile: editable profile image upload, Active status, email, user ID, balance
-- [x] Referral system: 5% of first deposit reward, Copy Code + Copy Link (/register?ref=CODE)
-- [x] Registration: optional referral code input with auto-fill from URL + validation
-- [x] Multi-step Registration: Name+Email+Referral+CAPTCHA → OTP → Password
+- [x] Profile: editable profile image, Active status, email, user ID, balance
+- [x] Referral system: 5% of first deposit reward, Copy Code + Copy Link
+- [x] Registration: multi-step (Name+Email+Referral+CAPTCHA -> OTP -> Password)
 - [x] Login with error UI, shake, Forgot Password link
 - [x] Forgot Password 3-step flow
-- [x] Deposit validation: UPI min 10 USDT, CDM min 500 USDT (debounced, no cursor loss)
 - [x] Saved accounts on Profile with delete + confirmation modal
-- [x] Transaction history: deposits (TxID, INR, status) + withdrawals (method, status)
+- [x] Transaction history: deposits (network, TxID, INR, status) + withdrawals (method, status)
 - [x] Time-aware animated withdrawal table (50% UPI, 35% IMPS, 15% CDM)
 - [x] Auto-updating balance via custom events
-- [x] Emergent branding removed
 - [x] Mobile responsive with bottom nav
+- [x] Manual 4-network USDT deposit flow (TRC20, ERC20, BEP20, SOL) - Feb 2026
+  - Network selection with distinct color-coded cards
+  - 1.5s loading animation between steps
+  - QR code + wallet address display per network
+  - Proof submission form (amount, TXID, screenshot upload)
+  - Screenshot stored as filename-only (no Base64 to prevent localStorage quota overflow)
+  - INR conversion display (amount * 106)
+  - Success screen with New Deposit / View History options
+- [x] Profile deposit history shows pending deposits with yellow badge, network name, amount, TXID
+
+## Key Technical Details
+- Screenshot upload: filename-only stored in localStorage (not Base64) to prevent quota overflow
+- Network addresses: TRC20 (TUFfhY...), ERC20/BEP20 (0xCa28...), SOL (6wMyj...)
+- QR images: /public/qr-trc20.jpeg, qr-erc20.jpeg, qr-bep20.jpeg, qr-sol.jpeg
 
 ## Known Limitations
 - OTP verification is UI-only (any 6 digits accepted)
-- Referral reward is credited when referrer's code is stored in paynex_all_users
+- All data is client-side localStorage only
 
 ## Backlog
 - No remaining tasks
