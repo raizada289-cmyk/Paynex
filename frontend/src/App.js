@@ -11,7 +11,6 @@ import ImprovedHomepage from './pages/ImprovedHomepage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
-import Dashboard from './pages/Dashboard';
 import RedesignedDeposit from './pages/RedesignedDeposit';
 import ImprovedWithdraw from './pages/ImprovedWithdraw';
 import Profile from './pages/Profile';
@@ -31,12 +30,10 @@ function AppRoutes() {
     <>
       <SimpleNavbar />
       <Routes>
-        <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-        <Route path="/home" element={<ProtectedRoute><ImprovedHomepage /></ProtectedRoute>} />
+        <Route path="/" element={<ProtectedRoute><ImprovedHomepage /></ProtectedRoute>} />
         <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
         <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
         <Route path="/forgot-password" element={<GuestRoute><ForgotPassword /></GuestRoute>} />
-        <Route path="/dashboard" element={<Navigate to="/" replace />} />
         <Route path="/deposit" element={<ProtectedRoute><RedesignedDeposit /></ProtectedRoute>} />
         <Route path="/withdraw" element={<ProtectedRoute><ImprovedWithdraw /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />

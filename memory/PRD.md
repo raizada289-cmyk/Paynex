@@ -10,7 +10,7 @@ Premium, realistic crypto exchange website "Paynex" for selling USDT to receive 
 - **External API**: CoinGecko (live price ticker, no key needed)
 
 ## Key Routes
-- `/` — Dashboard (balance + quick actions)
+- `/` — Home page (calculator, rates, animated withdrawal table)
 - `/deposit` — Sell USDT deposit page
 - `/withdraw` — Withdraw INR page
 - `/profile` — Profile, saved accounts, referral, transaction history
