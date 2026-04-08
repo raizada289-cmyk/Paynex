@@ -318,9 +318,12 @@ const Profile = () => {
                         </span>
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getStatusBadge(d.status)}`}>{d.status}</span>
                       </div>
+                      {d.networkName && (
+                        <p className="text-slate-500 text-xs mb-1">{d.networkName}</p>
+                      )}
                       <div className="flex justify-between items-center">
-                        <p className="text-slate-600 text-xs" style={{ fontFamily: 'JetBrains Mono, monospace' }}>TxID: {d.id}</p>
-                        <p className="text-slate-600 text-xs">{formatDateTime(d.timestamp)}</p>
+                        <p className="text-slate-600 text-xs truncate mr-2" style={{ fontFamily: 'JetBrains Mono, monospace' }}>TxID: {d.txid || d.id}</p>
+                        <p className="text-slate-600 text-xs flex-shrink-0">{formatDateTime(d.timestamp)}</p>
                       </div>
                     </div>
                   ))}

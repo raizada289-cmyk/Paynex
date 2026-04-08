@@ -89,9 +89,7 @@ const RedesignedDeposit = () => {
       return;
     }
     setScreenshotName(file.name);
-    const reader = new FileReader();
-    reader.onload = (ev) => setScreenshot(ev.target.result);
-    reader.readAsDataURL(file);
+    setScreenshot(file.name);
   };
 
   const handleSubmit = (e) => {
@@ -112,7 +110,7 @@ const RedesignedDeposit = () => {
       network: selectedNetwork.id,
       networkName: selectedNetwork.name,
       txid,
-      screenshot,
+      screenshotName: screenshot,
       status: 'Pending',
       inrAmount: Math.floor(parsedAmount * 106)
     });
