@@ -1,10 +1,11 @@
 import React from 'react';
 import '@/App.css';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import SimpleNavbar from './components/SimpleNavbar';
 import Footer from './components/Footer';
 import DraggableChat from './components/DraggableChat';
 import MobileBottomNav from './components/MobileBottomNav';
+import FluidCursor from './components/FluidCursor';
 import { ToastProvider } from './components/ToastProvider';
 import { AuthProvider, useAuth } from './utils/AuthContext';
 import ImprovedHomepage from './pages/ImprovedHomepage';
@@ -25,9 +26,18 @@ const GuestRoute = ({ children }) => {
   return user ? <Navigate to="/" replace /> : children;
 };
 
+const CURSOR_PAGES = new Set(['/', '/deposit', '/withdraw', '/login', '/register', '/forgot-password']);
+
+function CursorLayer() {
+  const { pathname } = useLocation();
+  if (!CURSOR_PAGES.has(pathname)) return null;
+  return <FluidCursor />;
+}
+
 function AppRoutes() {
   return (
     <>
+      <CursorLayer />
       <SimpleNavbar />
       <Routes>
         <Route path="/" element={<ProtectedRoute><ImprovedHomepage /></ProtectedRoute>} />
