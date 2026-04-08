@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { User, Mail, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Trash2, Plus, Camera, Link2, Users } from 'lucide-react';
+import { User, Mail, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Trash2, Plus, Camera, Link2, Users, X, Send, MessageCircle } from 'lucide-react';
 import { getReferralCode, generateReferralCode, getDeposits, getWithdrawals, getAccounts, addAccount, deleteAccount } from '../utils/storage';
 import { getReferralStats, registerUserInDirectory } from '../utils/referralSystem';
 import { startTransactionSimulator } from '../utils/transactionSimulator';
@@ -31,6 +31,8 @@ const Profile = () => {
   const [accountType, setAccountType] = useState('upi');
   const [formData, setFormData] = useState({ name: '', bankName: '', accountNumber: '', ifsc: '', upiId: '' });
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [copiedModalLink, setCopiedModalLink] = useState(false);
 
   const refreshData = () => {
     setDeposits(getDeposits());
@@ -216,9 +218,9 @@ const Profile = () => {
                   {copiedCode ? <CheckCircle size={14} /> : <Copy size={14} />}
                   {copiedCode ? 'Copied' : 'Copy Code'}
                 </button>
-                <button onClick={handleCopyLink} className="flex-1 bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors" data-testid="copy-referral-link">
-                  {copiedLink ? <CheckCircle size={14} /> : <Link2 size={14} />}
-                  {copiedLink ? 'Copied' : 'Copy Link'}
+                <button onClick={() => setShowInviteModal(true)} className="flex-1 bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors" data-testid="invite-friends-button">
+                  <Users size={14} />
+                  Invite Friends
                 </button>
               </div>
               <p className="text-slate-600 text-xs text-center mt-3">Share your link — earn 5% of their first deposit</p>
@@ -359,6 +361,74 @@ const Profile = () => {
           </div>
 
           <TransactionModal transaction={selectedTransaction} type={transactionType} isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+
+          {/* Invite Friends Modal */}
+          <AnimatePresence>
+            {showInviteModal && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4" onClick={() => { setShowInviteModal(false); setCopiedModalLink(false); }} data-testid="invite-modal-overlay">
+                <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} onClick={e => e.stopPropagation()} className="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full relative" data-testid="invite-modal">
+                  <button onClick={() => { setShowInviteModal(false); setCopiedModalLink(false); }} className="absolute top-4 right-4 text-slate-500 hover:text-white transition-colors" data-testid="invite-modal-close">
+                    <X size={20} />
+                  </button>
+                  <div className="text-center mb-5">
+                    <div className="bg-blue-500/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
+                      <Users className="text-blue-400" size={26} />
+                    </div>
+                    <h3 className="text-white font-bold text-lg" data-testid="invite-modal-title">Invite Friends & Earn</h3>
+                    <p className="text-slate-400 text-sm mt-1">Share your link and earn 5% on their first deposit.</p>
+                  </div>
+
+                  <div className="mb-5">
+                    <p className="text-slate-400 text-xs mb-2">Your Referral Link</p>
+                    <div className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 flex items-center gap-3">
+                      <p className="text-slate-300 text-xs break-all flex-1" style={{ fontFamily: 'JetBrains Mono, monospace' }} data-testid="invite-modal-link">{referralLink}</p>
+                      <button
+                        onClick={() => { navigator.clipboard.writeText(referralLink); setCopiedModalLink(true); toast.success('Link copied!'); setTimeout(() => setCopiedModalLink(false), 2000); }}
+                        className="bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 flex-shrink-0 transition-colors"
+                        data-testid="invite-modal-copy"
+                      >
+                        {copiedModalLink ? <CheckCircle size={14} /> : <Copy size={14} />}
+                        {copiedModalLink ? 'Copied' : 'Copy Link'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-slate-400 text-xs mb-3">Share via</p>
+                    <div className="flex justify-center gap-4">
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(`Join Paynex using my referral link and earn rewards: ${referralLink}`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-green-500/10 hover:bg-green-500/20 border border-green-500/30 w-12 h-12 rounded-xl flex items-center justify-center transition-colors"
+                        data-testid="share-whatsapp"
+                      >
+                        <MessageCircle size={22} className="text-green-400" />
+                      </a>
+                      <a
+                        href={`https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent('Join Paynex using my referral link and earn rewards:')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 w-12 h-12 rounded-xl flex items-center justify-center transition-colors"
+                        data-testid="share-telegram"
+                      >
+                        <Send size={22} className="text-blue-400" />
+                      </a>
+                      <a
+                        href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(referralLink)}&quote=${encodeURIComponent('Join Paynex using my referral link and earn rewards!')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-blue-600/10 hover:bg-blue-600/20 border border-blue-600/30 w-12 h-12 rounded-xl flex items-center justify-center transition-colors"
+                        data-testid="share-facebook"
+                      >
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-blue-500"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                      </a>
+                    </div>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Delete Confirmation Modal */}
           <AnimatePresence>
