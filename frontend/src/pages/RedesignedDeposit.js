@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Copy, CheckCircle, Upload, AlertTriangle, ArrowRight, Shield, Loader2 } from 'lucide-react';
+import { Copy, CheckCircle, Upload, AlertTriangle, ArrowRight, Shield, Loader2, Clock } from 'lucide-react';
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import { addDeposit } from '../utils/storage';
@@ -64,6 +64,34 @@ const RedesignedDeposit = () => {
   const [txid, setTxid] = useState('');
   const [screenshot, setScreenshot] = useState(null);
   const [screenshotName, setScreenshotName] = useState('');
+  const [timeLeft, setTimeLeft] = useState(1800);
+  const timerRef = useRef(null);
+  const expired = timeLeft <= 0;
+
+  // Start/stop timer when entering/leaving details step
+  useEffect(() => {
+    if (step === 'details') {
+      setTimeLeft(1800);
+      timerRef.current = setInterval(() => {
+        setTimeLeft(prev => {
+          if (prev <= 1) {
+            clearInterval(timerRef.current);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } else {
+      clearInterval(timerRef.current);
+    }
+    return () => clearInterval(timerRef.current);
+  }, [step]);
+
+  const formatTime = (s) => {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+  };
 
   if (!user) return null;
 
@@ -183,11 +211,15 @@ const RedesignedDeposit = () => {
                 ← Change Network
               </button>
 
-              {/* Network badge */}
-              <div className="flex items-center gap-3 mb-6">
+              {/* Network badge + Timer */}
+              <div className="flex items-center justify-between mb-6">
                 <span className={`px-4 py-2 rounded-full font-bold text-sm ${colorMap[selectedNetwork.color].activeBg} ${colorMap[selectedNetwork.color].text} border ${colorMap[selectedNetwork.color].border}`}>
                   {selectedNetwork.name}
                 </span>
+                <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border ${expired ? 'bg-red-500/10 border-red-500/40 text-red-400' : 'bg-slate-800 border-slate-700 text-white'}`} style={{ fontFamily: 'JetBrains Mono, monospace' }} data-testid="deposit-timer">
+                  <Clock size={14} className={expired ? 'text-red-400' : 'text-blue-400'} />
+                  {expired ? 'Expired' : formatTime(timeLeft)}
+                </div>
               </div>
 
               {/* QR + Address Card */}
@@ -237,6 +269,16 @@ const RedesignedDeposit = () => {
               </div>
 
               {/* Deposit Form */}
+              {expired ? (
+                <div className="bg-red-500/5 border border-red-500/30 rounded-2xl p-6 text-center" data-testid="deposit-expired-message">
+                  <AlertTriangle size={28} className="text-red-400 mx-auto mb-3" />
+                  <p className="text-red-400 font-semibold mb-1">Session expired.</p>
+                  <p className="text-slate-500 text-sm">Please refresh to get a new deposit address.</p>
+                  <button onClick={handleReset} className="mt-4 bg-slate-800 hover:bg-slate-700 text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-colors" data-testid="deposit-refresh-button">
+                    Start New Session
+                  </button>
+                </div>
+              ) : (
               <form onSubmit={handleSubmit} className="bg-slate-900 border border-slate-800 rounded-2xl p-6" data-testid="deposit-form">
                 <h3 className="text-white font-semibold mb-4">Submit Deposit Proof</h3>
                 <div className="space-y-4">
@@ -321,6 +363,7 @@ const RedesignedDeposit = () => {
                   </button>
                 </div>
               </form>
+              )}
             </motion.div>
           )}
 

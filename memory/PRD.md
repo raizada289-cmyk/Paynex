@@ -43,6 +43,7 @@ Premium, realistic crypto exchange website "Paynex" for selling USDT to receive 
 - [x] Profile deposit history shows pending deposits with yellow badge, network name, amount, TXID
 - [x] Invite Friends modal in referral section (WhatsApp, Telegram, Facebook share) - Feb 2026
 - [x] Cursor effects removed completely (clean normal cursor) - Feb 2026
+- [x] 30-minute countdown timer on deposit details page (resets on refresh, disables form on expiry) - Feb 2026
 
 ## Key Technical Details
 - Screenshot upload: filename-only stored in localStorage (not Base64) to prevent quota overflow
