@@ -1,0 +1,113 @@
+{
+  "theme": "DARK",
+  "archetype": "5 (Jewel & Luxury) mixed with 4 (Swiss & High-Contrast)",
+  "emotional_tone": "High-trust, professional, premium, institutional-grade, transparent, and precise.",
+  "colors": {
+    "background_base": "#020617",
+    "background_gradient": "bg-gradient-to-br from-[#020617] via-[#0B1121] to-[#020617]",
+    "surface": "#0F172A",
+    "surface_hover": "#1E293B",
+    "border": "#1E293B",
+    "border_light": "#334155",
+    "primary": "#3B82F6",
+    "primary_hover": "#2563EB",
+    "success": "#10B981",
+    "success_hover": "#059669",
+    "warning": "#F59E0B",
+    "text_main": "#F8FAFC",
+    "text_muted": "#94A3B8"
+  },
+  "typography": {
+    "font_families": {
+      "heading": "Outfit, sans-serif",
+      "body": "IBM Plex Sans, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "scale_rules": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight font-semibold text-white",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight font-medium text-white",
+      "h3": "text-xl sm:text-2xl font-medium text-white",
+      "body": "text-base text-slate-300",
+      "small_label": "text-xs font-medium uppercase tracking-[0.2em] text-slate-400"
+    }
+  },
+  "spacing_and_layout": {
+    "marketing_sections": "py-24 sm:py-32",
+    "dashboard_bento": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+    "card_padding": "p-6 sm:p-8",
+    "containers": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+  },
+  "surfaces_and_microthemes": {
+    "header": "backdrop-blur-xl bg-slate-950/60 border-b border-slate-800 sticky top-0 z-50",
+    "cards_marketing": "bg-slate-900/50 backdrop-blur-md border border-slate-800 rounded-2xl hover:border-slate-700 transition-colors duration-300 shadow-2xl shadow-black/50",
+    "cards_dashboard": "bg-slate-900 border border-slate-800 rounded-xl",
+    "inputs": "bg-slate-950 border border-slate-800 rounded-lg focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 transition-all text-white placeholder-slate-500",
+    "tables": "border-collapse w-full text-sm text-left text-slate-300"
+  },
+  "components_strategy": {
+    "marketing": {
+      "hero": "Heavy use of dark blue/black mesh gradient or radial glow behind the main text. Side or centered composition with the generated crypto 3D image as visual anchor. 60% opacity overlay to ensure text pops.",
+      "features": "Bento grid structure. Highlight borders. Use Lucide icons tinted blue/cyan.",
+      "scrolling_rates": "react-fast-marquee with JetBrains Mono font. Green for positive, Red for negative. Sleek background strip."
+    },
+    "dashboard": {
+      "sidebar_or_topbar": "Side navigation for desktop, bottom bar or hamburger for mobile. Highly functional.",
+      "cards": "Dense, pure data display. Use JetBrains Mono for all balances, wallet addresses, and rates.",
+      "forms": "Minimalist layout. Custom styled forms (heavily restyled to dark mode slate-900).",
+      "deposit_qr": "Generate a static QR code visual (using lucide-react qr-code icon in a large white box for contrast or an actual library like qrcode.react). Box MUST be white so users can actually scan it in real life."
+    },
+    "floating_chat": {
+      "position": "fixed bottom-6 right-6 z-50",
+      "design": "Circular primary blue button that expands into a glassmorphic chat window. Inputs must allow free typing."
+    }
+  },
+  "animations": {
+    "hover": "Subtle translate-y-[-2px] for cards, opacity fade for buttons.",
+    "page_transitions": "framer-motion opacity fade and slight y-axis slide (20px to 0).",
+    "micro_interactions": "Active states must have a clear visual change (e.g., border color shift to blue)."
+  },
+  "icons": {
+    "library": "lucide-react",
+    "rationale": "Perfect balance of clean, technical lines for fintech without being too playful."
+  },
+  "image_urls": {
+    "hero_background": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/e226877b-b8f9-455a-a7e1-1fc87c244c35/images/d2d91204a4a10582caedbee66dffaa86b6a5a291f35573b87bc248ad1c3989f7.png",
+      "description": "Subtle dark midnight blue noise texture, deep black to navy radial gradient. Use this as an absolute background layer (z-[-1]) on the hero or full site.",
+      "category": "background"
+    },
+    "hero_graphic": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/e226877b-b8f9-455a-a7e1-1fc87c244c35/images/2b839c2e2a7e5453e0ffd996db5c99919f9df74e6ce7d21c4487a496ac749cc8.png",
+      "description": "3D abstract metallic Tether USDT coin hovering over sleek dark blue glass geometric platforms. Use in the hero section right side or bottom.",
+      "category": "hero"
+    },
+    "growth_chart": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/e226877b-b8f9-455a-a7e1-1fc87c244c35/images/9a19e533f25893a779fdb02759df1959c839e535d06d6f02f542aae483f118f5.png",
+      "description": "Abstract 3D glowing cyan and blue financial chart. Use in the features bento grid to represent growth or analytics.",
+      "category": "feature"
+    },
+    "partner_logo_1": {
+      "url": "https://images.unsplash.com/photo-1734714555326-d42a7a9f9728?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwxfHxjb21wYW55JTIwc3BvbnNvciUyMGxvZ28lMjB3aGl0ZSUyMG1pbmltYWx8ZW58MHx8fHwxNzc1NDY4NDk1fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract logo texture, use rounded, small grayscale filtered.",
+      "category": "trust_stats"
+    },
+    "partner_logo_2": {
+      "url": "https://images.unsplash.com/photo-1769541607705-3b3c5095679b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHw0fHxjb21wYW55JTIwc3BvbnNvciUyMGxvZ28lMjB3aGl0ZSUyMG1pbmltYWx8ZW58MHx8fHwxNzc1NDY4NDk1fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract geometric shape. Filter grayscale to use as trust icon.",
+      "category": "trust_stats"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Build the Paynex layout using a dark mode first approach. Use the exact HEX codes provided for background, surface, and text.",
+    "Add the following fonts from Google Fonts: Outfit, IBM Plex Sans, JetBrains Mono.",
+    "For the UI architecture, implement standard React routes: /, /login, /register, /dashboard, /deposit, /withdraw, /profile.",
+    "Use framer-motion for simple staggered list entrances (especially the 'Recent Withdrawals' table) and route transitions.",
+    "Implement lucide-react for all icons. E.g. <ArrowRight />, <Wallet />, <ShieldCheck />, <TrendingUp />.",
+    "Ensure the QR code in the Deposit section has a white background pad so it's scannable, even in dark mode.",
+    "For the Support Chat widget, keep state in React to allow opening/closing. It should have a basic chat interface where the user can type and a dummy bot responds.",
+    "The scrolling rate bar on the Homepage must use `react-fast-marquee`. Mock some real-time looking data: 'USDT/INR: ₹88.50 (+1.2%)', 'BTC/INR: ₹52,40,000 (-0.5%)', etc.",
+    "All cards in the Dashboard (Bento Grid) must have identical border radii (rounded-xl) and border colors (border-slate-800) to feel like a cohesive control panel.",
+    "Data persistence should use localStorage (e.g. mock balance, withdrawal history array, profile info) so the prototype feels functional.",
+    "Ensure ALL interactive elements and key information blocks have appropriate `data-testid` attributes."
+  ]
+}
