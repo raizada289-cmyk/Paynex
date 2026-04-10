@@ -1,12 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Copy, CheckCircle, Upload, AlertTriangle, ArrowRight, Shield, Loader2, Clock } from 'lucide-react';
+import { Copy, CheckCircle, Upload, AlertTriangle, ArrowRight, Shield, Loader2, Clock, RefreshCw } from 'lucide-react';
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import { db, storage } from '../lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { collection, addDoc, Timestamp } from 'firebase/firestore';
+import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 
 const NETWORKS = [
   {
@@ -66,10 +66,58 @@ const RedesignedDeposit = () => {
   const [txid, setTxid] = useState('');
   const [screenshotFile, setScreenshotFile] = useState(null);
   const [screenshotPreview, setScreenshotPreview] = useState(null);
+  const [compressedFile, setCompressedFile] = useState(null);
   const [timeLeft, setTimeLeft] = useState(1800);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [showTimeout, setShowTimeout] = useState(false);
   const timerRef = useRef(null);
+  const abortControllerRef = useRef(null);
   const expired = timeLeft <= 0;
+
+  // Image compression utility - runs in background
+  const compressImage = useCallback(async (file, maxWidth = 1200, quality = 0.7) => {
+    return new Promise((resolve) => {
+      // Skip compression for small files (<500KB)
+      if (file.size < 500 * 1024) {
+        resolve(file);
+        return;
+      }
+
+      const img = new Image();
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      img.onload = () => {
+        let { width, height } = img;
+        
+        // Scale down if too large
+        if (width > maxWidth) {
+          height = (height * maxWidth) / width;
+          width = maxWidth;
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        ctx.drawImage(img, 0, 0, width, height);
+
+        canvas.toBlob(
+          (blob) => {
+            if (blob && blob.size < file.size) {
+              resolve(new File([blob], file.name, { type: 'image/jpeg' }));
+            } else {
+              resolve(file); // Keep original if compression didn't help
+            }
+          },
+          'image/jpeg',
+          quality
+        );
+      };
+
+      img.onerror = () => resolve(file); // Fallback to original on error
+      img.src = URL.createObjectURL(file);
+    });
+  }, []);
 
   // Start/stop timer when entering/leaving details step
   useEffect(() => {
@@ -112,117 +160,158 @@ const RedesignedDeposit = () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleScreenshot = (e) => {
+  const handleScreenshot = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('File must be under 5MB');
+    
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('File must be under 10MB');
       return;
     }
+
+    // Set original file and preview immediately for instant UI feedback
     setScreenshotFile(file);
-    // Create preview
+    setCompressedFile(null);
+    
+    // Create preview instantly
     const reader = new FileReader();
-    reader.onloadend = () => {
-      setScreenshotPreview(reader.result);
-    };
+    reader.onloadend = () => setScreenshotPreview(reader.result);
     reader.readAsDataURL(file);
+
+    // Compress in background (non-blocking)
+    compressImage(file).then(compressed => {
+      setCompressedFile(compressed);
+      console.log(`Image compressed: ${(file.size/1024).toFixed(1)}KB → ${(compressed.size/1024).toFixed(1)}KB`);
+    });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Validate inputs
     if (!amount || !txid || !screenshotFile) {
       toast.error('Please fill all fields');
       return;
     }
+    
     const parsedAmount = parseFloat(amount);
     if (parsedAmount <= 0 || isNaN(parsedAmount)) {
       toast.error('Enter a valid amount');
       return;
     }
 
-    // Verify user is authenticated
     if (!user) {
-      console.error('Deposit Error: No user logged in');
       toast.error('Please login to submit deposit');
       return;
     }
 
-    // Get the current user - prefer Firebase user if available
+    // Reset states
+    setSubmitting(true);
+    setUploadProgress(0);
+    setShowTimeout(false);
+
+    // Get user info
     const currentUser = firebaseUser || user;
     const userId = currentUser.uid || user.userId || user.email;
+    const userEmail = currentUser.email || user.email || '';
 
-    console.log('Starting deposit submission...', {
-      userId: userId,
-      email: currentUser.email || user.email,
-      amount: parsedAmount,
-      network: selectedNetwork?.id,
-      hasFirebaseUser: !!firebaseUser
-    });
+    // Use compressed file if available, otherwise original
+    const fileToUpload = compressedFile || screenshotFile;
+    const timestamp = Date.now();
+    const filePath = `deposits/${userId}/${timestamp}`;
 
-    setSubmitting(true);
+    // Create timeout handler
+    const timeoutId = setTimeout(() => {
+      setShowTimeout(true);
+    }, 5000);
+
+    // Create abort controller for cancellation
+    abortControllerRef.current = new AbortController();
 
     try {
-      // 1. Upload screenshot to Firebase Storage
-      const timestamp = Date.now();
-      const safeFileName = screenshotFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-      const filePath = `deposits/${userId}/${timestamp}_${safeFileName}`;
-      
-      console.log('Uploading screenshot to:', filePath);
-      
-      const storageRef = ref(storage, filePath);
-      
-      // Upload the file
-      const uploadResult = await uploadBytes(storageRef, screenshotFile);
-      console.log('Upload successful:', uploadResult.metadata.fullPath);
-      
-      // Get download URL
-      const screenshotURL = await getDownloadURL(storageRef);
-      console.log('Download URL obtained:', screenshotURL);
+      const startTime = performance.now();
 
-      // 2. Save transaction to Firestore
-      console.log('Saving to Firestore...');
+      // Upload with progress tracking
+      const storageRef = ref(storage, filePath);
+      const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
+
+      // Track upload progress
+      const uploadPromise = new Promise((resolve, reject) => {
+        uploadTask.on(
+          'state_changed',
+          (snapshot) => {
+            const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+            setUploadProgress(progress);
+          },
+          (error) => reject(error),
+          () => resolve(uploadTask.snapshot)
+        );
+      });
+
+      // Wait for upload
+      await uploadPromise;
+      const screenshotURL = await getDownloadURL(storageRef);
       
-      const userEmail = currentUser.email || user.email || '';
-      
-      const docRef = await addDoc(collection(db, 'transactions'), {
-        userId: userId,
+      console.log(`Upload completed in ${(performance.now() - startTime).toFixed(0)}ms`);
+
+      // Save to Firestore (minimal data)
+      const saveStart = performance.now();
+      await addDoc(collection(db, 'transactions'), {
+        userId,
         email: userEmail,
         type: 'deposit',
         amount: parsedAmount,
-        inrAmount: Math.floor(parsedAmount * 106),
         txId: txid.trim(),
         network: selectedNetwork.id,
-        networkName: selectedNetwork.name,
-        screenshotURL: screenshotURL,
+        screenshotURL,
         status: 'pending',
-        timestamp: serverTimestamp(),
-        createdAt: new Date().toISOString()
+        timestamp: Timestamp.now()
       });
 
-      console.log('Deposit saved with ID:', docRef.id);
-      
+      console.log(`Firestore save in ${(performance.now() - saveStart).toFixed(0)}ms`);
+      console.log(`Total time: ${(performance.now() - startTime).toFixed(0)}ms`);
+
+      clearTimeout(timeoutId);
       toast.success('Deposit submitted successfully!');
       setStep('success');
+
     } catch (error) {
-      console.error('Error submitting deposit:', error);
-      console.error('Error code:', error.code);
-      console.error('Error message:', error.message);
-      
-      // Provide more specific error messages
-      if (error.code === 'storage/unauthorized') {
-        toast.error('Storage permission denied. Please contact support.');
-      } else if (error.code === 'storage/canceled') {
-        toast.error('Upload was cancelled. Please try again.');
-      } else if (error.code === 'storage/unknown') {
-        toast.error('Storage error occurred. Please try again.');
-      } else if (error.code?.includes('firestore')) {
-        toast.error('Database error. Please try again.');
-      } else {
-        toast.error(`Failed to submit deposit: ${error.message || 'Unknown error'}`);
-      }
+      clearTimeout(timeoutId);
+      console.error('Deposit error:', error.code, error.message);
+
+      // Specific error messages
+      const errorMessages = {
+        'storage/unauthorized': 'Storage access denied. Please re-login.',
+        'storage/canceled': 'Upload cancelled.',
+        'storage/retry-limit-exceeded': 'Upload failed. Check your connection.',
+        'storage/invalid-checksum': 'File corrupted. Please try again.',
+        'storage/unknown': 'Upload failed. Please retry.',
+        'permission-denied': 'Access denied. Please re-login.',
+        'unavailable': 'Service unavailable. Please retry.',
+      };
+
+      const message = errorMessages[error.code] || error.message || 'Submission failed. Please retry.';
+      toast.error(message);
     } finally {
       setSubmitting(false);
+      setUploadProgress(0);
+      abortControllerRef.current = null;
     }
+  };
+
+  const handleRetry = () => {
+    setShowTimeout(false);
+    // Re-trigger submit
+    document.getElementById('deposit-form')?.requestSubmit();
+  };
+
+  const handleCancel = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    setSubmitting(false);
+    setShowTimeout(false);
+    setUploadProgress(0);
   };
 
   const handleReset = () => {
@@ -232,7 +321,10 @@ const RedesignedDeposit = () => {
     setTxid('');
     setScreenshotFile(null);
     setScreenshotPreview(null);
+    setCompressedFile(null);
     setCopied(false);
+    setUploadProgress(0);
+    setShowTimeout(false);
   };
 
   return (
@@ -358,7 +450,7 @@ const RedesignedDeposit = () => {
                   </button>
                 </div>
               ) : (
-              <form onSubmit={handleSubmit} className="bg-slate-900 border border-slate-800 rounded-2xl p-6" data-testid="deposit-form">
+              <form id="deposit-form" onSubmit={handleSubmit} className="bg-slate-900 border border-slate-800 rounded-2xl p-6" data-testid="deposit-form">
                 <h3 className="text-white font-semibold mb-4">Submit Deposit Proof</h3>
                 <div className="space-y-4">
                   {/* Amount */}
@@ -424,7 +516,7 @@ const RedesignedDeposit = () => {
                         <>
                           <Upload size={24} className="text-slate-500 mb-2" />
                           <p className="text-slate-400 text-sm">Click to upload screenshot</p>
-                          <p className="text-slate-600 text-xs mt-1">PNG, JPG up to 5MB</p>
+                          <p className="text-slate-600 text-xs mt-1">PNG, JPG up to 10MB</p>
                         </>
                       )}
                     </label>
@@ -443,7 +535,11 @@ const RedesignedDeposit = () => {
                     {submitting ? (
                       <>
                         <Loader2 size={20} className="animate-spin" />
-                        Uploading...
+                        {uploadProgress > 0 && uploadProgress < 100 
+                          ? `Uploading ${uploadProgress}%` 
+                          : uploadProgress === 100 
+                            ? 'Saving...' 
+                            : 'Processing...'}
                       </>
                     ) : (
                       <>
@@ -452,6 +548,36 @@ const RedesignedDeposit = () => {
                       </>
                     )}
                   </button>
+
+                  {/* Timeout retry option */}
+                  {showTimeout && submitting && (
+                    <div className="mt-4 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-xl">
+                      <div className="flex items-center gap-3">
+                        <AlertTriangle size={20} className="text-yellow-400" />
+                        <div className="flex-1">
+                          <p className="text-yellow-400 text-sm font-medium">Taking longer than expected</p>
+                          <p className="text-slate-400 text-xs mt-1">Network might be slow. You can retry or cancel.</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={handleCancel}
+                            className="px-3 py-1.5 text-sm text-slate-300 hover:text-white transition-colors"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleRetry}
+                            className="px-3 py-1.5 text-sm bg-yellow-500/20 text-yellow-400 rounded-lg hover:bg-yellow-500/30 transition-colors flex items-center gap-1"
+                          >
+                            <RefreshCw size={14} />
+                            Retry
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </form>
               )}
