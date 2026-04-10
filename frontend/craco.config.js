@@ -1,6 +1,6 @@
 // craco.config.js
 const path = require("path");
-require("dotenv").config();
+require("dotenv").config({ path: path.resolve(__dirname, '.env') });
 
 // Check if we're in development/preview mode (not production build)
 // Craco sets NODE_ENV=development for start, NODE_ENV=production for build
@@ -60,28 +60,7 @@ let webpackConfig = {
   },
 };
 
-webpackConfig.devServer = (devServerConfig) => {
-  // Add health check endpoints if enabled
-  if (config.enableHealthCheck && setupHealthEndpoints && healthPluginInstance) {
-    const originalSetupMiddlewares = devServerConfig.setupMiddlewares;
-
-    devServerConfig.setupMiddlewares = (middlewares, devServer) => {
-      // Call original setup if exists
-      if (originalSetupMiddlewares) {
-        middlewares = originalSetupMiddlewares(middlewares, devServer);
-      }
-
-      // Setup health endpoints
-      setupHealthEndpoints(devServer, healthPluginInstance);
-
-      return middlewares;
-    };
-  }
-
-  return devServerConfig;
-};
-
-// Wrap with visual edits (automatically adds babel plugin, dev server, and overlay in dev mode)
+// Wrap with visual edits FIRST (automatically adds babel plugin, dev server, and overlay in dev mode)
 if (isDevServer) {
   try {
     const { withVisualEdits } = require("@emergentbase/visual-edits/craco");
@@ -95,6 +74,36 @@ if (isDevServer) {
       throw err;
     }
   }
+}
+
+// AFTER visual edits wrapper, add health check endpoints
+// This ensures our health check setup isn't overwritten
+if (config.enableHealthCheck && setupHealthEndpoints && healthPluginInstance) {
+  const originalDevServer = webpackConfig.devServer;
+  
+  webpackConfig.devServer = (devServerConfig) => {
+    // Apply any existing devServer config function first (from visual edits)
+    if (typeof originalDevServer === 'function') {
+      devServerConfig = originalDevServer(devServerConfig);
+    }
+    
+    // Now wrap setupMiddlewares to add health endpoints
+    const existingSetupMiddlewares = devServerConfig.setupMiddlewares;
+    
+    devServerConfig.setupMiddlewares = (middlewares, devServer) => {
+      // Call existing setup first (visual edits, etc)
+      if (existingSetupMiddlewares) {
+        middlewares = existingSetupMiddlewares(middlewares, devServer);
+      }
+      
+      // Setup health endpoints AFTER everything else
+      setupHealthEndpoints(devServer, healthPluginInstance);
+      
+      return middlewares;
+    };
+    
+    return devServerConfig;
+  };
 }
 
 module.exports = webpackConfig;
