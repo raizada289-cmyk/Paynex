@@ -5,6 +5,9 @@ import { Mail, Lock, ArrowRight, User, ShieldCheck, KeyRound, CheckSquare, Gift 
 import { generateUserId } from '../utils/storage';
 import { useAuth } from '../utils/AuthContext';
 import { findReferrerByCode } from '../utils/referralSystem';
+import { auth, db } from '../lib/firebase';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 const OTP_LENGTH = 6;
 
@@ -75,6 +78,7 @@ const Register = () => {
   const [error, setError] = useState('');
   const [otpTimer, setOtpTimer] = useState(0);
   const [otpSent, setOtpSent] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   // Auto-fill referral code from URL ?ref=CODE
   useEffect(() => {
@@ -126,22 +130,51 @@ const Register = () => {
     setStep(3);
   };
 
-  const handleStep3 = (e) => {
+  const handleStep3 = async (e) => {
     e.preventDefault();
     setError('');
     if (password.length < 6) { setError('Password must be at least 6 characters'); return; }
     if (password !== confirmPassword) { setError('Passwords do not match'); return; }
-    const userId = generateUserId();
-    const userData = {
-      email,
-      name,
-      userId,
-      joinDate: new Date().toISOString(),
-      isAuthenticated: true,
-      referredBy: referralInput.trim() || null
-    };
-    login(userData);
-    navigate('/');
+    
+    setLoading(true);
+    
+    try {
+      // Create Firebase Auth user
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const firebaseUser = userCredential.user;
+      
+      const userId = generateUserId();
+      const userData = {
+        email,
+        name,
+        userId,
+        uid: firebaseUser.uid,
+        balance: 0,
+        joinDate: new Date().toISOString(),
+        createdAt: serverTimestamp(),
+        isAuthenticated: true,
+        referredBy: referralInput.trim() || null
+      };
+      
+      // Save user to Firestore
+      await setDoc(doc(db, 'users', firebaseUser.uid), userData);
+      
+      login(userData);
+      navigate('/');
+    } catch (err) {
+      console.error('Registration error:', err);
+      let errorMessage = 'Registration failed. Please try again.';
+      if (err.code === 'auth/email-already-in-use') {
+        errorMessage = 'This email is already registered';
+      } else if (err.code === 'auth/invalid-email') {
+        errorMessage = 'Invalid email address';
+      } else if (err.code === 'auth/weak-password') {
+        errorMessage = 'Password is too weak';
+      }
+      setError(errorMessage);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const resendOtp = () => {
@@ -403,10 +436,17 @@ const Register = () => {
                 <button
                   data-testid="register-submit-button"
                   type="submit"
-                  className="w-full bg-green-500 hover:bg-green-600 text-white py-3 rounded-lg font-semibold transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2"
+                  disabled={loading}
+                  className="w-full bg-green-500 hover:bg-green-600 disabled:opacity-60 disabled:cursor-wait text-white py-3 rounded-lg font-semibold transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2"
                 >
-                  Create Account
-                  <ArrowRight size={18} />
+                  {loading ? (
+                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      Create Account
+                      <ArrowRight size={18} />
+                    </>
+                  )}
                 </button>
 
                 <button

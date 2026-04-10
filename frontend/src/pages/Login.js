@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, AlertCircle } from 'lucide-react';
-import { getUser } from '../utils/storage';
 import { useAuth } from '../utils/AuthContext';
+import { auth } from '../lib/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -14,7 +15,7 @@ const Login = () => {
   const [shakeKey, setShakeKey] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -24,37 +25,50 @@ const Login = () => {
       return;
     }
 
-    if (password.length < 4) {
-      setError('Invalid email or password');
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
       setShakeKey(prev => prev + 1);
       return;
     }
 
     setLoading(true);
 
-    // Simulate network delay for realism
-    setTimeout(() => {
-      const existingUser = getUser();
-      if (existingUser && existingUser.email === email) {
-        login(existingUser);
-        navigate('/');
-      } else if (existingUser && existingUser.email !== email) {
-        setError('No account found with this email');
-        setShakeKey(prev => prev + 1);
-        setLoading(false);
-      } else {
-        // First-time user — auto create
-        const userId = `PX${Math.floor(10000 + Math.random() * 90000)}`;
-        const user = {
-          email,
-          userId,
-          joinDate: new Date().toISOString(),
-          isAuthenticated: true
-        };
-        login(user);
-        navigate('/');
+    try {
+      // Sign in with Firebase Auth
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const firebaseUser = userCredential.user;
+      
+      // Create user object for local state
+      const userId = `PX${firebaseUser.uid.substring(0, 5).toUpperCase()}`;
+      const user = {
+        email: firebaseUser.email,
+        userId,
+        uid: firebaseUser.uid,
+        joinDate: firebaseUser.metadata.creationTime || new Date().toISOString(),
+        isAuthenticated: true
+      };
+      
+      login(user);
+      navigate('/');
+    } catch (err) {
+      console.error('Login error:', err);
+      let errorMessage = 'Invalid email or password';
+      if (err.code === 'auth/user-not-found') {
+        errorMessage = 'No account found with this email';
+      } else if (err.code === 'auth/wrong-password') {
+        errorMessage = 'Incorrect password';
+      } else if (err.code === 'auth/invalid-email') {
+        errorMessage = 'Invalid email address';
+      } else if (err.code === 'auth/too-many-requests') {
+        errorMessage = 'Too many attempts. Please try again later';
+      } else if (err.code === 'auth/invalid-credential') {
+        errorMessage = 'Invalid email or password';
       }
-    }, 800);
+      setError(errorMessage);
+      setShakeKey(prev => prev + 1);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
