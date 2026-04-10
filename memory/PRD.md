@@ -3,12 +3,37 @@
 ## Original Problem Statement
 Import existing Paynex project from GitHub repository (https://github.com/raizada289-cmyk/Paynex.git) using main branch. Set it up and run the project without changing any UI or functionality.
 
-## Latest Update: Admin Panel (Jan 2026)
-Added complete Admin Panel system with Firebase/Firestore integration:
-- Route: /admin (protected - admin only)
-- Admin email: raizada289@gmail.com
-- Features: Users table, Transactions table, Approve/Reject actions
-- Firestore integration for real-time data
+## Latest Update: Real Deposit & Withdrawal System (Jan 2026)
+Upgraded to real Firebase Storage and Firestore integration:
+
+### Deposit System
+- Screenshot upload to Firebase Storage
+- Transaction saved to Firestore with:
+  - userId, email, type: "deposit"
+  - amount, inrAmount, txId, network
+  - screenshotURL (from Firebase Storage)
+  - status: "pending", timestamp
+
+### Withdrawal System  
+- Transaction saved to Firestore with:
+  - userId, email, type: "withdrawal"
+  - amount, withdrawalDetails (UPI/Bank info)
+  - status: "pending", timestamp
+
+### Admin Panel Enhancements
+- **Search Bar**: Filter by email or userId
+- **Transaction Detail Modal**: Click any transaction to see:
+  - Full details (userId, email, amount, type, status, txId)
+  - Screenshot preview with full-view option
+  - Withdrawal details (UPI/Bank info)
+  - Current user balance
+  - Approve/Reject buttons for pending transactions
+- **User Impersonate View**: Click any user to see:
+  - Full account view (balance, transactions)
+  - Transaction history with clickable items
+- **Actions**:
+  - Approve: Updates status to "completed", adjusts balance
+  - Reject: Updates status to "rejected"
 
 ## Project Overview
 Paynex is a cryptocurrency exchange demo platform that allows users to:
