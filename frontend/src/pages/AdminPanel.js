@@ -24,8 +24,10 @@ import {
   TrendingUp,
   TrendingDown,
   Clock,
-  AlertCircle
+  AlertCircle,
+  Database
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const ADMIN_EMAIL = "raizada289@gmail.com";
 
@@ -221,11 +223,23 @@ const AdminPanel = () => {
           animate={{ opacity: 1, y: 0 }}
           className="mb-8"
         >
-          <div className="flex items-center gap-3 mb-2">
-            <Shield className="w-8 h-8 text-blue-500" />
-            <h1 className="text-3xl font-bold text-white">Admin Panel</h1>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="flex items-center gap-3 mb-2">
+                <Shield className="w-8 h-8 text-blue-500" />
+                <h1 className="text-3xl font-bold text-white">Admin Panel</h1>
+              </div>
+              <p className="text-gray-400">Manage users and transactions</p>
+            </div>
+            <Link
+              to="/admin/seed"
+              className="flex items-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
+              data-testid="seed-data-link"
+            >
+              <Database className="w-4 h-4" />
+              Seed Data
+            </Link>
           </div>
-          <p className="text-gray-400">Manage users and transactions</p>
         </motion.div>
 
         {/* Stats Cards */}
