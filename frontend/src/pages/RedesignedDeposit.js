@@ -56,7 +56,7 @@ const colorMap = {
 
 const RedesignedDeposit = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, firebaseUser } = useAuth();
   const toast = useToast();
 
   const [step, setStep] = useState('select'); // select | loading | details | uploading | success
@@ -140,26 +140,57 @@ const RedesignedDeposit = () => {
       return;
     }
 
+    // Verify user is authenticated
+    if (!user) {
+      console.error('Deposit Error: No user logged in');
+      toast.error('Please login to submit deposit');
+      return;
+    }
+
+    // Get the current user - prefer Firebase user if available
+    const currentUser = firebaseUser || user;
+    const userId = currentUser.uid || user.userId || user.email;
+
+    console.log('Starting deposit submission...', {
+      userId: userId,
+      email: currentUser.email || user.email,
+      amount: parsedAmount,
+      network: selectedNetwork?.id,
+      hasFirebaseUser: !!firebaseUser
+    });
+
     setSubmitting(true);
 
     try {
       // 1. Upload screenshot to Firebase Storage
       const timestamp = Date.now();
-      const fileName = `deposits/${user.uid || user.userId}/${timestamp}_${screenshotFile.name}`;
-      const storageRef = ref(storage, fileName);
+      const safeFileName = screenshotFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const filePath = `deposits/${userId}/${timestamp}_${safeFileName}`;
       
-      await uploadBytes(storageRef, screenshotFile);
+      console.log('Uploading screenshot to:', filePath);
+      
+      const storageRef = ref(storage, filePath);
+      
+      // Upload the file
+      const uploadResult = await uploadBytes(storageRef, screenshotFile);
+      console.log('Upload successful:', uploadResult.metadata.fullPath);
+      
+      // Get download URL
       const screenshotURL = await getDownloadURL(storageRef);
+      console.log('Download URL obtained:', screenshotURL);
 
       // 2. Save transaction to Firestore
-      await addDoc(collection(db, 'transactions'), {
-        userId: user.userId,
-        uid: user.uid || null,
-        email: user.email,
+      console.log('Saving to Firestore...');
+      
+      const userEmail = currentUser.email || user.email || '';
+      
+      const docRef = await addDoc(collection(db, 'transactions'), {
+        userId: userId,
+        email: userEmail,
         type: 'deposit',
         amount: parsedAmount,
         inrAmount: Math.floor(parsedAmount * 106),
-        txId: txid,
+        txId: txid.trim(),
         network: selectedNetwork.id,
         networkName: selectedNetwork.name,
         screenshotURL: screenshotURL,
@@ -168,11 +199,27 @@ const RedesignedDeposit = () => {
         createdAt: new Date().toISOString()
       });
 
+      console.log('Deposit saved with ID:', docRef.id);
+      
       toast.success('Deposit submitted successfully!');
       setStep('success');
     } catch (error) {
       console.error('Error submitting deposit:', error);
-      toast.error('Failed to submit deposit. Please try again.');
+      console.error('Error code:', error.code);
+      console.error('Error message:', error.message);
+      
+      // Provide more specific error messages
+      if (error.code === 'storage/unauthorized') {
+        toast.error('Storage permission denied. Please contact support.');
+      } else if (error.code === 'storage/canceled') {
+        toast.error('Upload was cancelled. Please try again.');
+      } else if (error.code === 'storage/unknown') {
+        toast.error('Storage error occurred. Please try again.');
+      } else if (error.code?.includes('firestore')) {
+        toast.error('Database error. Please try again.');
+      } else {
+        toast.error(`Failed to submit deposit: ${error.message || 'Unknown error'}`);
+      }
     } finally {
       setSubmitting(false);
     }

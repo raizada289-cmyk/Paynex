@@ -60,3 +60,41 @@ Paynex is a premium USDT to INR crypto exchange demo platform with:
 - /app/frontend/.env (created)
 - /app/backend/.env (created)
 - /app/frontend/craco.config.js (health check fix)
+
+## Bug Fix: Deposit Submission Error (Jan 10, 2026)
+
+### Issue
+"Failed to submit deposit" error when trying to submit deposit with screenshot.
+
+### Root Cause
+1. Firebase Storage bucket configuration was incorrect (`paynex-b6610.firebasestorage.app` instead of `paynex-b6610.appspot.com`)
+2. Insufficient error logging to identify failures
+3. User authentication flow wasn't properly using Firebase user
+
+### Fixes Applied
+1. **Firebase Config** (`/app/frontend/src/lib/firebase.js`):
+   - Fixed storageBucket: `paynex-b6610.appspot.com`
+
+2. **Deposit Component** (`/app/frontend/src/pages/RedesignedDeposit.js`):
+   - Added `firebaseUser` from AuthContext for proper authentication
+   - Added comprehensive console.log statements for debugging
+   - Improved error handling with specific error codes
+   - Fixed user ID resolution: `currentUser.uid || user.userId || user.email`
+   - Sanitized file names for storage paths
+
+### Data Flow (Fixed)
+1. User fills form (amount, txid, screenshot)
+2. Get authenticated user from Firebase Auth or local state
+3. Upload screenshot to Firebase Storage at `deposits/{userId}/{timestamp}_{filename}`
+4. Get download URL from uploaded file
+5. Save transaction to Firestore `transactions` collection with:
+   - userId, email, type: "deposit", amount, inrAmount, txId
+   - network, networkName, screenshotURL
+   - status: "pending", timestamp, createdAt
+
+### Error Messages Added
+- Storage permission denied
+- Upload cancelled
+- Storage error
+- Database error
+- Generic error with message
