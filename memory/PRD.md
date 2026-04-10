@@ -50,7 +50,14 @@ Paynex is a cryptocurrency exchange demo platform that allows users to:
   - Deposit/Withdraw/Profile pages accessible
   - Navigation works
   - Floating chat widget visible
-- **Minor Issue**: Occasional session persistence issue (existing behavior)
+
+## Bug Fix (Jan 2026)
+- **Issue**: Session persistence - user occasionally logged out during navigation
+- **Fix**: Added event listeners in AuthContext.js for:
+  - `visibilitychange` - syncs user state when tab becomes visible
+  - `storage` - syncs across tabs when localStorage changes
+  - `focus` - syncs when window regains focus
+- **Status**: Fixed
 
 ## Backlog / Future Enhancements
 - P0: None (app is functional as imported)
