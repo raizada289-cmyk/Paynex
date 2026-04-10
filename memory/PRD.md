@@ -98,3 +98,50 @@ Paynex is a premium USDT to INR crypto exchange demo platform with:
 - Storage error
 - Database error
 - Generic error with message
+
+## Deposit System Optimization (Jan 10, 2026)
+
+### Performance Goal
+Total process (upload + save) < 5 seconds
+
+### Optimizations Implemented
+
+1. **Image Compression** (`/app/frontend/src/pages/RedesignedDeposit.js`):
+   - Added `compressImage()` utility function
+   - Compresses images >500KB to max 1200px width, 70% quality
+   - Runs in background (non-blocking) while user fills form
+   - Reduces upload size significantly
+
+2. **Upload Optimization**:
+   - Uses `uploadBytesResumable` instead of `uploadBytes` for progress tracking
+   - Simplified file path: `deposits/{userId}/{timestamp}`
+   - Real-time upload progress display
+
+3. **Async Flow**:
+   - Proper async/await with no blocking operations
+   - Image compression runs in parallel with form filling
+   - Performance logging: tracks upload and save time in ms
+
+4. **Minimal Firestore Data**:
+   - Removed redundant fields (inrAmount, networkName, createdAt)
+   - Uses `Timestamp.now()` instead of `serverTimestamp()` for faster writes
+   - Only essential fields: userId, email, type, amount, txId, network, screenshotURL, status, timestamp
+
+5. **UI Improvements**:
+   - Real-time progress: "Uploading X%" → "Saving..." → Success
+   - File size limit increased to 10MB (auto-compressed)
+   - Timeout handler (5s) shows retry option
+   - Cancel button during upload
+
+6. **Error Handling**:
+   - Specific error messages for each Firebase error code
+   - Proper error logging with code and message
+   - User-friendly error messages
+
+### File Changes
+- `/app/frontend/src/pages/RedesignedDeposit.js`: Major refactor with compression, progress tracking, timeout handling
+- `/app/frontend/src/lib/firebase.js`: Fixed storage bucket URL
+
+### Expected Performance
+- Small images (<500KB): 1-2 seconds total
+- Large images (1-5MB): 3-5 seconds total (after compression)
