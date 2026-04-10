@@ -83,6 +83,28 @@ service cloud.firestore {
 - Admin Panel with Firestore integration
 - Admin route protection
 - Admin link in navbar (visible only to admin)
+- **Firebase Authentication** integrated for Login/Register
+- Seed Data utility at /admin/seed
+
+## Authentication System
+- **Login**: Uses Firebase `signInWithEmailAndPassword`
+- **Register**: Creates Firebase Auth user + Firestore user document
+- **Logout**: Signs out from Firebase Auth + clears localStorage
+- **Session**: Syncs with Firebase Auth state via `onAuthStateChanged`
+
+## Admin Panel Features
+- **Route**: /admin (protected - admin email only)
+- **Users Tab**: Displays all users from Firestore `users` collection
+- **Transactions Tab**: Displays all transactions with Approve/Reject actions
+- **Seed Data**: /admin/seed - adds 5 sample users + 8 transactions
+- **Actions**:
+  - Approve: Updates status to "completed", adjusts user balance
+  - Reject: Updates status to "rejected"
+
+## Testing Results
+- **Iteration 1**: 95% pass (session fix)
+- **Iteration 2**: 95% pass (admin panel UI complete)
+- Firebase Auth integration complete - ready for manual testing
 
 ## Testing Results
 - **Iteration 1**: 95% pass (session fix)
