@@ -281,18 +281,30 @@ const RedesignedDeposit = () => {
       console.error('Error message:', error.message);
       console.error('Full error:', error);
 
-      // Specific error messages
-      const errorMessages = {
-        'storage/unauthorized': 'Storage access denied. Please re-login.',
-        'storage/canceled': 'Upload cancelled.',
-        'storage/retry-limit-exceeded': 'Upload failed. Check your connection.',
-        'storage/invalid-checksum': 'File corrupted. Please try again.',
-        'storage/unknown': 'Upload failed. Please retry.',
-        'permission-denied': 'Access denied. Please re-login.',
-        'unavailable': 'Service unavailable. Please retry.',
-      };
+      // Check for CORS error
+      const isCorsError = error.message?.includes('CORS') || 
+                          error.message?.includes('NetworkError') ||
+                          error.message?.includes('Failed to fetch') ||
+                          error.code === 'storage/unknown';
 
-      const message = errorMessages[error.code] || error.message || 'Submission failed. Please retry.';
+      // Specific error messages
+      let message;
+      if (isCorsError) {
+        message = 'Upload blocked by CORS. Please contact admin to configure Firebase Storage.';
+        console.error('CORS Error detected. Firebase Storage CORS needs to be configured.');
+      } else {
+        const errorMessages = {
+          'storage/unauthorized': 'Storage access denied. Please re-login.',
+          'storage/canceled': 'Upload cancelled.',
+          'storage/retry-limit-exceeded': 'Upload failed. Check your connection.',
+          'storage/invalid-checksum': 'File corrupted. Please try again.',
+          'storage/unknown': 'Upload failed. Please retry.',
+          'permission-denied': 'Access denied. Please re-login.',
+          'unavailable': 'Service unavailable. Please retry.',
+        };
+        message = errorMessages[error.code] || error.message || 'Submission failed. Please retry.';
+      }
+      
       toast.error(message);
     }
   };
