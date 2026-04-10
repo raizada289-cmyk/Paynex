@@ -145,3 +145,44 @@ Total process (upload + save) < 5 seconds
 ### Expected Performance
 - Small images (<500KB): 1-2 seconds total
 - Large images (1-5MB): 3-5 seconds total (after compression)
+
+## Deposit Async Flow Fix (Jan 10, 2026)
+
+### Problem
+Deposit got stuck at "Processing..." after image upload completed.
+
+### Root Cause
+Complex `uploadBytesResumable` with Promise wrapper could hang if state_changed callback never fired completion.
+
+### Solution
+Replaced with simple sequential async/await flow:
+
+```javascript
+// Step 1: Upload
+const uploadResult = await uploadBytes(storageRef, fileToUpload);
+console.log('Upload done:', uploadResult.metadata.fullPath);
+
+// Step 2: Get URL  
+const screenshotURL = await getDownloadURL(storageRef);
+console.log('URL received:', screenshotURL);
+
+// Step 3: Save to Firestore
+const docRef = await addDoc(collection(db, 'transactions'), {...});
+console.log('Saved successfully! Doc ID:', docRef.id);
+```
+
+### Key Changes
+1. **Simple uploadBytes()**: Replaced uploadBytesResumable with direct uploadBytes
+2. **Clear logging**: Added console.log at each step for debugging
+3. **Loading state management**: 
+   - setSubmitting(true) at start
+   - setSubmitting(false) in BOTH success AND catch blocks
+   - No finally block to avoid double-setting
+4. **No hanging**: If any step fails, error is caught and UI resets immediately
+5. **Progress indicators**: 10% → 50% → 75% → 100% (simulated for simpler upload)
+
+### Firebase Initialization
+Already using singleton pattern: `getApps().length === 0 ? initializeApp() : getApps()[0]`
+
+### File Changed
+- `/app/frontend/src/pages/RedesignedDeposit.js`

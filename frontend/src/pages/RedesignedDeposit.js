@@ -6,7 +6,7 @@ import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import { db, storage } from '../lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 const NETWORKS = [
   {
@@ -72,7 +72,6 @@ const RedesignedDeposit = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [showTimeout, setShowTimeout] = useState(false);
   const timerRef = useRef(null);
-  const abortControllerRef = useRef(null);
   const expired = timeLeft <= 0;
 
   // Image compression utility - runs in background
@@ -205,7 +204,7 @@ const RedesignedDeposit = () => {
       return;
     }
 
-    // Reset states
+    // Set loading state FIRST
     setSubmitting(true);
     setUploadProgress(0);
     setShowTimeout(false);
@@ -220,43 +219,36 @@ const RedesignedDeposit = () => {
     const timestamp = Date.now();
     const filePath = `deposits/${userId}/${timestamp}`;
 
-    // Create timeout handler
+    console.log('=== DEPOSIT START ===');
+    console.log('User:', userId);
+    console.log('File:', fileToUpload.name, `(${(fileToUpload.size/1024).toFixed(1)}KB)`);
+
+    // Timeout handler
     const timeoutId = setTimeout(() => {
       setShowTimeout(true);
     }, 5000);
 
-    // Create abort controller for cancellation
-    abortControllerRef.current = new AbortController();
-
     try {
-      const startTime = performance.now();
-
-      // Upload with progress tracking
+      // STEP 1: Upload file
+      console.log('Step 1: Uploading file...');
+      setUploadProgress(10);
+      
       const storageRef = ref(storage, filePath);
-      const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
+      const uploadResult = await uploadBytes(storageRef, fileToUpload);
+      
+      console.log('Upload done:', uploadResult.metadata.fullPath);
+      setUploadProgress(50);
 
-      // Track upload progress
-      const uploadPromise = new Promise((resolve, reject) => {
-        uploadTask.on(
-          'state_changed',
-          (snapshot) => {
-            const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-            setUploadProgress(progress);
-          },
-          (error) => reject(error),
-          () => resolve(uploadTask.snapshot)
-        );
-      });
-
-      // Wait for upload
-      await uploadPromise;
+      // STEP 2: Get download URL
+      console.log('Step 2: Getting download URL...');
       const screenshotURL = await getDownloadURL(storageRef);
       
-      console.log(`Upload completed in ${(performance.now() - startTime).toFixed(0)}ms`);
+      console.log('URL received:', screenshotURL.substring(0, 50) + '...');
+      setUploadProgress(75);
 
-      // Save to Firestore (minimal data)
-      const saveStart = performance.now();
-      await addDoc(collection(db, 'transactions'), {
+      // STEP 3: Save to Firestore
+      console.log('Step 3: Saving to Firestore...');
+      const docRef = await addDoc(collection(db, 'transactions'), {
         userId,
         email: userEmail,
         type: 'deposit',
@@ -268,16 +260,26 @@ const RedesignedDeposit = () => {
         timestamp: Timestamp.now()
       });
 
-      console.log(`Firestore save in ${(performance.now() - saveStart).toFixed(0)}ms`);
-      console.log(`Total time: ${(performance.now() - startTime).toFixed(0)}ms`);
+      console.log('Saved successfully! Doc ID:', docRef.id);
+      setUploadProgress(100);
 
+      // SUCCESS
       clearTimeout(timeoutId);
+      setSubmitting(false);
       toast.success('Deposit submitted successfully!');
       setStep('success');
+      console.log('=== DEPOSIT COMPLETE ===');
 
     } catch (error) {
+      // ALWAYS clear loading on error
       clearTimeout(timeoutId);
-      console.error('Deposit error:', error.code, error.message);
+      setSubmitting(false);
+      setUploadProgress(0);
+      
+      console.error('=== DEPOSIT FAILED ===');
+      console.error('Error code:', error.code);
+      console.error('Error message:', error.message);
+      console.error('Full error:', error);
 
       // Specific error messages
       const errorMessages = {
@@ -292,10 +294,6 @@ const RedesignedDeposit = () => {
 
       const message = errorMessages[error.code] || error.message || 'Submission failed. Please retry.';
       toast.error(message);
-    } finally {
-      setSubmitting(false);
-      setUploadProgress(0);
-      abortControllerRef.current = null;
     }
   };
 
@@ -306,9 +304,6 @@ const RedesignedDeposit = () => {
   };
 
   const handleCancel = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
     setSubmitting(false);
     setShowTimeout(false);
     setUploadProgress(0);
