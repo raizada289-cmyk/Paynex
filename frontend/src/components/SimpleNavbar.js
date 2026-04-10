@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, X, Shield } from 'lucide-react';
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from './ToastProvider';
+
+const ADMIN_EMAIL = "raizada289@gmail.com";
 
 const SimpleNavbar = () => {
   const navigate = useNavigate();
@@ -11,6 +13,7 @@ const SimpleNavbar = () => {
   const toast = useToast();
   const { user, logout } = useAuth();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const isAdmin = user?.email === ADMIN_EMAIL;
 
   const handleLogout = () => {
     logout();
@@ -66,14 +69,26 @@ const SimpleNavbar = () => {
             })}
 
             {user ? (
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition-all text-sm font-medium"
-                data-testid="logout-button"
-              >
-                <LogOut size={16} />
-                Logout
-              </button>
+              <div className="flex items-center gap-4">
+                {isAdmin && (
+                  <Link
+                    to="/admin"
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-blue-600 text-white transition-all text-sm font-medium hover:shadow-lg hover:shadow-purple-500/30"
+                    data-testid="admin-link"
+                  >
+                    <Shield size={16} />
+                    Admin
+                  </Link>
+                )}
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition-all text-sm font-medium"
+                  data-testid="logout-button"
+                >
+                  <LogOut size={16} />
+                  Logout
+                </button>
+              </div>
             ) : (
               <>
                 <Link
@@ -131,16 +146,28 @@ const SimpleNavbar = () => {
                 );
               })}
               {user ? (
-                <button
-                  onClick={() => {
-                    handleLogout();
-                    setShowMobileMenu(false);
-                  }}
-                  className="w-full text-left px-4 py-3 rounded-lg hover:bg-slate-800 text-white transition-colors flex items-center gap-2"
-                >
-                  <LogOut size={18} />
-                  Logout
-                </button>
+                <>
+                  {isAdmin && (
+                    <Link
+                      to="/admin"
+                      onClick={() => setShowMobileMenu(false)}
+                      className="block px-4 py-3 rounded-lg bg-gradient-to-r from-purple-600 to-blue-600 text-white transition-colors flex items-center gap-2"
+                    >
+                      <Shield size={18} />
+                      Admin Panel
+                    </Link>
+                  )}
+                  <button
+                    onClick={() => {
+                      handleLogout();
+                      setShowMobileMenu(false);
+                    }}
+                    className="w-full text-left px-4 py-3 rounded-lg hover:bg-slate-800 text-white transition-colors flex items-center gap-2"
+                  >
+                    <LogOut size={18} />
+                    Logout
+                  </button>
+                </>
               ) : (
                 <div className="space-y-2 pt-2">
                   <Link

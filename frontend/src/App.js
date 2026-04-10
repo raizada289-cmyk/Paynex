@@ -14,6 +14,9 @@ import ForgotPassword from './pages/ForgotPassword';
 import RedesignedDeposit from './pages/RedesignedDeposit';
 import ImprovedWithdraw from './pages/ImprovedWithdraw';
 import Profile from './pages/Profile';
+import AdminPanel from './pages/AdminPanel';
+
+const ADMIN_EMAIL = "raizada289@gmail.com";
 
 const ProtectedRoute = ({ children }) => {
   const { user } = useAuth();
@@ -23,6 +26,13 @@ const ProtectedRoute = ({ children }) => {
 const GuestRoute = ({ children }) => {
   const { user } = useAuth();
   return user ? <Navigate to="/" replace /> : children;
+};
+
+const AdminRoute = ({ children }) => {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.email !== ADMIN_EMAIL) return <Navigate to="/" replace />;
+  return children;
 };
 
 function AppRoutes() {
@@ -37,6 +47,7 @@ function AppRoutes() {
         <Route path="/deposit" element={<ProtectedRoute><RedesignedDeposit /></ProtectedRoute>} />
         <Route path="/withdraw" element={<ProtectedRoute><ImprovedWithdraw /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Footer />
