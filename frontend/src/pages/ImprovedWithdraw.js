@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle, Info, Shield } from 'lucide-react';
-import { getAccounts, addWithdrawal, getBalance } from '../utils/storage';
+import { CheckCircle, Info, Shield, Loader2 } from 'lucide-react';
+import { getAccounts } from '../utils/storage';
 import { useToast } from '../components/ToastProvider';
 import { useAuth } from '../utils/AuthContext';
+import { db } from '../lib/firebase';
+import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
 
 const ImprovedWithdraw = () => {
   const navigate = useNavigate();
@@ -17,7 +19,30 @@ const ImprovedWithdraw = () => {
     method: 'UPI'
   });
   const [showSuccess, setShowSuccess] = useState(false);
-  const balance = getBalance();
+  const [balance, setBalance] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Fetch balance from Firestore
+  useEffect(() => {
+    const fetchBalance = async () => {
+      if (!user?.uid) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const userDoc = await getDoc(doc(db, 'users', user.uid));
+        if (userDoc.exists()) {
+          setBalance(userDoc.data().balance || 0);
+        }
+      } catch (error) {
+        console.error('Error fetching balance:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchBalance();
+  }, [user]);
 
   useEffect(() => {
     setAccounts(getAccounts());
@@ -25,7 +50,11 @@ const ImprovedWithdraw = () => {
 
   if (!user) return null;
 
-  const handleWithdrawal = (e) => {
+  const getSelectedAccount = () => {
+    return accounts.find(a => a.id === withdrawalData.accountId);
+  };
+
+  const handleWithdrawal = async (e) => {
     e.preventDefault();
     const amount = parseFloat(withdrawalData.amount);
 
@@ -34,12 +63,58 @@ const ImprovedWithdraw = () => {
       return;
     }
 
-    addWithdrawal(withdrawalData);
-    toast.success('Withdrawal request submitted successfully!');
-    setShowSuccess(true);
-    setTimeout(() => {
-      navigate('/');
-    }, 3000);
+    if (amount <= 0) {
+      toast.error('Please enter a valid amount!');
+      return;
+    }
+
+    const selectedAccount = getSelectedAccount();
+    if (!selectedAccount) {
+      toast.error('Please select an account!');
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      // Build withdrawal details object
+      const withdrawalDetails = {
+        accountName: selectedAccount.name,
+        method: withdrawalData.method,
+        ...(selectedAccount.type === 'upi' 
+          ? { upiId: selectedAccount.upiId }
+          : { 
+              bankName: selectedAccount.bankName,
+              accountNumber: selectedAccount.accountNumber,
+              ifscCode: selectedAccount.ifscCode
+            }
+        )
+      };
+
+      // Save to Firestore
+      await addDoc(collection(db, 'transactions'), {
+        userId: user.userId,
+        uid: user.uid || null,
+        email: user.email,
+        type: 'withdrawal',
+        amount: amount,
+        withdrawalDetails: withdrawalDetails,
+        status: 'pending',
+        timestamp: serverTimestamp(),
+        createdAt: new Date().toISOString()
+      });
+
+      toast.success('Withdrawal request submitted successfully!');
+      setShowSuccess(true);
+      setTimeout(() => {
+        navigate('/');
+      }, 3000);
+    } catch (error) {
+      console.error('Error submitting withdrawal:', error);
+      toast.error('Failed to submit withdrawal. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (showSuccess) {
@@ -74,9 +149,13 @@ const ImprovedWithdraw = () => {
         <div className="mb-8">
           <p className="text-slate-300 mb-2">
             Available Balance:{' '}
-            <span className="text-white font-bold text-xl" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-              ₹{balance.toLocaleString('en-IN')}
-            </span>
+            {loading ? (
+              <span className="text-slate-400">Loading...</span>
+            ) : (
+              <span className="text-white font-bold text-xl" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                ₹{balance.toLocaleString('en-IN')}
+              </span>
+            )}
           </p>
         </div>
 
@@ -179,10 +258,18 @@ const ImprovedWithdraw = () => {
 
               <button
                 type="submit"
-                className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white py-4 rounded-lg font-bold text-lg transition-all shadow-lg"
+                disabled={submitting}
+                className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white py-4 rounded-lg font-bold text-lg transition-all shadow-lg flex items-center justify-center gap-2"
                 data-testid="withdraw-submit-button"
               >
-                Submit Withdrawal
+                {submitting ? (
+                  <>
+                    <Loader2 size={20} className="animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  'Submit Withdrawal'
+                )}
               </button>
             </div>
           </form>

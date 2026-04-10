@@ -19,14 +19,14 @@ const sampleUsers = [
 
 // Sample transactions data
 const sampleTransactions = [
-  { id: 'txn1', userId: 'PX10001', type: 'deposit', amount: 5000, status: 'completed', txId: 'TXN123ABC' },
-  { id: 'txn2', userId: 'PX10002', type: 'deposit', amount: 15000, status: 'completed', txId: 'TXN456DEF' },
-  { id: 'txn3', userId: 'PX10002', type: 'withdraw', amount: 2500, status: 'completed', upiId: 'jane@upi' },
-  { id: 'txn4', userId: 'PX10003', type: 'deposit', amount: 3200, status: 'pending', txId: 'TXN789GHI' },
-  { id: 'txn5', userId: 'PX10004', type: 'deposit', amount: 10000, status: 'pending', txId: 'TXN012JKL' },
-  { id: 'txn6', userId: 'PX10004', type: 'withdraw', amount: 1250, status: 'pending', upiId: 'sarah@upi' },
-  { id: 'txn7', userId: 'PX10005', type: 'deposit', amount: 7500, status: 'pending', txId: 'TXN345MNO' },
-  { id: 'txn8', userId: 'PX10001', type: 'withdraw', amount: 2000, status: 'rejected', upiId: 'john@upi' },
+  { id: 'txn1', userId: 'PX10001', email: 'john@example.com', type: 'deposit', amount: 50, inrAmount: 5300, status: 'completed', txId: 'TXN123ABC456DEF', network: 'trc20', networkName: 'USDT (TRC20)' },
+  { id: 'txn2', userId: 'PX10002', email: 'jane@example.com', type: 'deposit', amount: 150, inrAmount: 15900, status: 'completed', txId: 'TXN456DEF789GHI', network: 'erc20', networkName: 'USDT (ERC20)' },
+  { id: 'txn3', userId: 'PX10002', email: 'jane@example.com', type: 'withdrawal', amount: 2500, status: 'completed', withdrawalDetails: { accountName: 'Jane UPI', method: 'UPI', upiId: 'jane@upi' } },
+  { id: 'txn4', userId: 'PX10003', email: 'mike@example.com', type: 'deposit', amount: 30, inrAmount: 3180, status: 'pending', txId: 'TXN789GHI012JKL', network: 'bep20', networkName: 'USDT (BEP20)' },
+  { id: 'txn5', userId: 'PX10004', email: 'sarah@example.com', type: 'deposit', amount: 100, inrAmount: 10600, status: 'pending', txId: 'TXN012JKL345MNO', network: 'trc20', networkName: 'USDT (TRC20)' },
+  { id: 'txn6', userId: 'PX10004', email: 'sarah@example.com', type: 'withdrawal', amount: 1250, status: 'pending', withdrawalDetails: { accountName: 'Sarah Bank', method: 'IMPS', bankName: 'HDFC Bank', accountNumber: '1234567890', ifscCode: 'HDFC0001234' } },
+  { id: 'txn7', userId: 'PX10005', email: 'alex@example.com', type: 'deposit', amount: 75, inrAmount: 7950, status: 'pending', txId: 'TXN345MNO678PQR', network: 'sol', networkName: 'USDT (SOL)' },
+  { id: 'txn8', userId: 'PX10001', email: 'john@example.com', type: 'withdrawal', amount: 2000, status: 'rejected', withdrawalDetails: { accountName: 'John UPI', method: 'UPI', upiId: 'john@upi' } },
 ];
 
 const SeedData = () => {

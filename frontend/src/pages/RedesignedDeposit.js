@@ -4,7 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { Copy, CheckCircle, Upload, AlertTriangle, ArrowRight, Shield, Loader2, Clock } from 'lucide-react';
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
-import { addDeposit } from '../utils/storage';
+import { db, storage } from '../lib/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 const NETWORKS = [
   {
@@ -57,14 +59,15 @@ const RedesignedDeposit = () => {
   const { user } = useAuth();
   const toast = useToast();
 
-  const [step, setStep] = useState('select'); // select | loading | details | success
+  const [step, setStep] = useState('select'); // select | loading | details | uploading | success
   const [selectedNetwork, setSelectedNetwork] = useState(null);
   const [copied, setCopied] = useState(false);
   const [amount, setAmount] = useState('');
   const [txid, setTxid] = useState('');
-  const [screenshot, setScreenshot] = useState(null);
-  const [screenshotName, setScreenshotName] = useState('');
+  const [screenshotFile, setScreenshotFile] = useState(null);
+  const [screenshotPreview, setScreenshotPreview] = useState(null);
   const [timeLeft, setTimeLeft] = useState(1800);
+  const [submitting, setSubmitting] = useState(false);
   const timerRef = useRef(null);
   const expired = timeLeft <= 0;
 
@@ -116,13 +119,18 @@ const RedesignedDeposit = () => {
       toast.error('File must be under 5MB');
       return;
     }
-    setScreenshotName(file.name);
-    setScreenshot(file.name);
+    setScreenshotFile(file);
+    // Create preview
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setScreenshotPreview(reader.result);
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!amount || !txid || !screenshot) {
+    if (!amount || !txid || !screenshotFile) {
       toast.error('Please fill all fields');
       return;
     }
@@ -132,18 +140,42 @@ const RedesignedDeposit = () => {
       return;
     }
 
-    addDeposit({
-      userId: user.userId,
-      amount: parsedAmount,
-      network: selectedNetwork.id,
-      networkName: selectedNetwork.name,
-      txid,
-      screenshotName: screenshot,
-      status: 'Pending',
-      inrAmount: Math.floor(parsedAmount * 106)
-    });
+    setSubmitting(true);
 
-    setStep('success');
+    try {
+      // 1. Upload screenshot to Firebase Storage
+      const timestamp = Date.now();
+      const fileName = `deposits/${user.uid || user.userId}/${timestamp}_${screenshotFile.name}`;
+      const storageRef = ref(storage, fileName);
+      
+      await uploadBytes(storageRef, screenshotFile);
+      const screenshotURL = await getDownloadURL(storageRef);
+
+      // 2. Save transaction to Firestore
+      await addDoc(collection(db, 'transactions'), {
+        userId: user.userId,
+        uid: user.uid || null,
+        email: user.email,
+        type: 'deposit',
+        amount: parsedAmount,
+        inrAmount: Math.floor(parsedAmount * 106),
+        txId: txid,
+        network: selectedNetwork.id,
+        networkName: selectedNetwork.name,
+        screenshotURL: screenshotURL,
+        status: 'pending',
+        timestamp: serverTimestamp(),
+        createdAt: new Date().toISOString()
+      });
+
+      toast.success('Deposit submitted successfully!');
+      setStep('success');
+    } catch (error) {
+      console.error('Error submitting deposit:', error);
+      toast.error('Failed to submit deposit. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleReset = () => {
@@ -151,8 +183,8 @@ const RedesignedDeposit = () => {
     setSelectedNetwork(null);
     setAmount('');
     setTxid('');
-    setScreenshot(null);
-    setScreenshotName('');
+    setScreenshotFile(null);
+    setScreenshotPreview(null);
     setCopied(false);
   };
 
@@ -331,12 +363,15 @@ const RedesignedDeposit = () => {
                         accept="image/*"
                         onChange={handleScreenshot}
                         className="hidden"
-                        required={!screenshot}
+                        required={!screenshotFile}
                       />
-                      {screenshot ? (
-                        <div className="flex items-center gap-3">
-                          <CheckCircle size={20} className="text-green-400" />
-                          <span className="text-green-400 text-sm font-medium">{screenshotName}</span>
+                      {screenshotPreview ? (
+                        <div className="flex flex-col items-center gap-3">
+                          <img src={screenshotPreview} alt="Preview" className="w-32 h-32 object-cover rounded-lg" />
+                          <div className="flex items-center gap-2">
+                            <CheckCircle size={16} className="text-green-400" />
+                            <span className="text-green-400 text-sm font-medium">{screenshotFile.name}</span>
+                          </div>
                         </div>
                       ) : (
                         <>
@@ -350,16 +385,25 @@ const RedesignedDeposit = () => {
 
                   <button
                     type="submit"
-                    disabled={!amount || !txid || !screenshot}
+                    disabled={!amount || !txid || !screenshotFile || submitting}
                     className={`w-full py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all ${
-                      amount && txid && screenshot
+                      amount && txid && screenshotFile && !submitting
                         ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:shadow-2xl hover:shadow-green-500/20 cursor-pointer'
                         : 'bg-slate-700 text-slate-400 opacity-50 cursor-not-allowed'
                     }`}
                     data-testid="deposit-confirm-button"
                   >
-                    Confirm Deposit
-                    <ArrowRight size={20} />
+                    {submitting ? (
+                      <>
+                        <Loader2 size={20} className="animate-spin" />
+                        Uploading...
+                      </>
+                    ) : (
+                      <>
+                        Confirm Deposit
+                        <ArrowRight size={20} />
+                      </>
+                    )}
                   </button>
                 </div>
               </form>
