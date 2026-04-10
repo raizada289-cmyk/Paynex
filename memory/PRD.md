@@ -111,11 +111,34 @@ service cloud.firestore {
 - **Firebase Authentication** integrated for Login/Register
 - Seed Data utility at /admin/seed
 
-## Authentication System
-- **Login**: Uses Firebase `signInWithEmailAndPassword`
-- **Register**: Creates Firebase Auth user + Firestore user document
-- **Logout**: Signs out from Firebase Auth + clears localStorage
-- **Session**: Syncs with Firebase Auth state via `onAuthStateChanged`
+## Authentication System (Updated Jan 2026)
+Real Firebase Authentication with email verification:
+
+### Registration Flow
+1. User enters: Name, Email, Password, Confirm Password
+2. On submit: `createUserWithEmailAndPassword` + `sendEmailVerification`
+3. User receives verification email with link
+4. User clicks link in email → email verified
+5. User returns to app, clicks "I've Verified My Email"
+6. App checks `emailVerified` status → creates Firestore user → login
+
+### Login Flow
+1. User enters email + password
+2. `signInWithEmailAndPassword`
+3. **Check**: If `emailVerified === false` → show error + resend option
+4. If verified → login successful
+
+### Forgot Password Flow
+1. User enters email
+2. `sendPasswordResetEmail` → real email sent
+3. User clicks link in email → Firebase reset page
+4. User sets new password → redirects to login
+
+### Security Features
+- Real Firebase email verification (no fake OTP)
+- Email must be verified before login allowed
+- Resend verification email option
+- Rate limiting on Firebase side
 
 ## Admin Panel Features
 - **Route**: /admin (protected - admin email only)

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, Link } from 'react-router-dom';
-import { Mail, Lock, ArrowRight, AlertCircle } from 'lucide-react';
+import { Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../utils/AuthContext';
-import { auth } from '../lib/firebase';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { auth, db } from '../lib/firebase';
+import { signInWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -14,10 +15,35 @@ const Login = () => {
   const [error, setError] = useState('');
   const [shakeKey, setShakeKey] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [showResendVerification, setShowResendVerification] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [unverifiedUser, setUnverifiedUser] = useState(null);
+
+  const handleResendVerification = async () => {
+    if (!unverifiedUser) return;
+    
+    setResendLoading(true);
+    try {
+      await sendEmailVerification(unverifiedUser);
+      setError('Verification email sent! Please check your inbox.');
+      setShowResendVerification(false);
+    } catch (err) {
+      console.error('Resend verification error:', err);
+      if (err.code === 'auth/too-many-requests') {
+        setError('Too many requests. Please wait before trying again.');
+      } else {
+        setError('Failed to send verification email. Please try again.');
+      }
+    } finally {
+      setResendLoading(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setShowResendVerification(false);
+    setUnverifiedUser(null);
 
     if (!email.trim() || !password.trim()) {
       setError('Please fill in all fields');
@@ -38,14 +64,38 @@ const Login = () => {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
       
+      // Check if email is verified
+      if (!firebaseUser.emailVerified) {
+        setUnverifiedUser(firebaseUser);
+        setError('Please verify your email before logging in. Check your inbox for the verification link.');
+        setShowResendVerification(true);
+        setShakeKey(prev => prev + 1);
+        setLoading(false);
+        return;
+      }
+      
+      // Try to get user data from Firestore
+      let userData = null;
+      try {
+        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
+        if (userDoc.exists()) {
+          userData = userDoc.data();
+        }
+      } catch (firestoreErr) {
+        console.error('Firestore fetch error:', firestoreErr);
+      }
+
       // Create user object for local state
-      const userId = `PX${firebaseUser.uid.substring(0, 5).toUpperCase()}`;
+      const userId = userData?.userId || `PX${firebaseUser.uid.substring(0, 5).toUpperCase()}`;
       const user = {
         email: firebaseUser.email,
         userId,
         uid: firebaseUser.uid,
-        joinDate: firebaseUser.metadata.creationTime || new Date().toISOString(),
-        isAuthenticated: true
+        name: userData?.name || '',
+        balance: userData?.balance || 0,
+        joinDate: userData?.joinDate || firebaseUser.metadata.creationTime || new Date().toISOString(),
+        isAuthenticated: true,
+        emailVerified: true
       };
       
       login(user);
@@ -97,7 +147,7 @@ const Login = () => {
 
           <motion.form
             key={shakeKey}
-            animate={error ? { x: [0, -6, 6, -4, 4, -2, 2, 0] } : {}}
+            animate={error && !showResendVerification ? { x: [0, -6, 6, -4, 4, -2, 2, 0] } : {}}
             transition={{ duration: 0.35 }}
             onSubmit={handleSubmit}
             className="space-y-5"
@@ -110,7 +160,7 @@ const Login = () => {
                   data-testid="login-email-input"
                   type="email"
                   value={email}
-                  onChange={e => { setEmail(e.target.value); setError(''); }}
+                  onChange={e => { setEmail(e.target.value); setError(''); setShowResendVerification(false); }}
                   required
                   placeholder="Enter your email"
                   className={`w-full bg-slate-950 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none transition-all ${
@@ -130,7 +180,7 @@ const Login = () => {
                   data-testid="login-password-input"
                   type="password"
                   value={password}
-                  onChange={e => { setPassword(e.target.value); setError(''); }}
+                  onChange={e => { setPassword(e.target.value); setError(''); setShowResendVerification(false); }}
                   required
                   placeholder="Enter your password"
                   className={`w-full bg-slate-950 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none transition-all ${
@@ -146,11 +196,34 @@ const Login = () => {
               <motion.div
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-4 py-3"
+                className={`flex flex-col gap-2 rounded-lg px-4 py-3 ${
+                  showResendVerification 
+                    ? 'bg-yellow-500/10 border border-yellow-500/30' 
+                    : 'bg-red-500/10 border border-red-500/30'
+                }`}
                 data-testid="login-error"
               >
-                <AlertCircle size={16} className="text-red-400 flex-shrink-0" />
-                <span className="text-red-400 text-sm font-medium">{error}</span>
+                <div className="flex items-center gap-2">
+                  <AlertCircle size={16} className={showResendVerification ? 'text-yellow-400' : 'text-red-400'} />
+                  <span className={`text-sm font-medium ${showResendVerification ? 'text-yellow-400' : 'text-red-400'}`}>{error}</span>
+                </div>
+                {showResendVerification && (
+                  <button
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={resendLoading}
+                    className="text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors text-left disabled:opacity-50 flex items-center gap-2"
+                  >
+                    {resendLoading ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" />
+                        Sending...
+                      </>
+                    ) : (
+                      'Resend verification email →'
+                    )}
+                  </button>
+                )}
               </motion.div>
             )}
 
@@ -161,7 +234,7 @@ const Login = () => {
               className="w-full bg-blue-500 hover:bg-blue-600 disabled:opacity-60 disabled:cursor-wait text-white py-3 rounded-lg font-semibold transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2"
             >
               {loading ? (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <Loader2 size={20} className="animate-spin" />
               ) : (
                 <>
                   Login
