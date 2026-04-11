@@ -23,35 +23,30 @@ service cloud.firestore {
     // ─── Users Collection ────────────────────────────────
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
-
-      // Users can create their own profile (registration)
-      allow create: if isOwner(userId)
-        && request.resource.data.balanceUsdt == 0
-        && request.resource.data.isAdmin == false;
-
-      // Users can update ONLY safe fields: lastLogin, withdrawalAccounts, name
+      allow create: if isOwner(userId);
       allow update: if isOwner(userId)
         && !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['balanceUsdt', 'totalDepositsUsdt', 'totalWithdrawalsUsdt',
                      'isActive', 'isBanned', 'isAdmin']);
-
-      // Admin can update anything
       allow update: if isAdmin();
-
       allow delete: if false;
+
+      // ─── User's Withdrawal Accounts (subcollection) ────
+      match /accounts/{accountId} {
+        allow read, write: if isOwner(userId);
+        allow read: if isAdmin();
+      }
     }
 
     // ─── Deposits Collection ─────────────────────────────
     match /deposits/{depositId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
       allow read: if isAdmin();
-
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.amountUsdt is number
         && request.resource.data.amountUsdt > 0;
-
       allow update: if isAdmin();
       allow delete: if false;
     }
@@ -60,13 +55,11 @@ service cloud.firestore {
     match /withdrawals/{withdrawalId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
       allow read: if isAdmin();
-
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.amountUsdt is number
         && request.resource.data.amountUsdt > 0;
-
       allow update: if isAdmin();
       allow delete: if false;
     }
@@ -74,6 +67,15 @@ service cloud.firestore {
     // ─── Admin Logs ──────────────────────────────────────
     match /admin_logs/{logId} {
       allow read, write: if isAdmin();
+    }
+
+    // ─── User Accounts (withdrawal/payment accounts) ─────
+    match /user_accounts/{accountId} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow read: if isAdmin();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow update: if isAdmin();
     }
 
     // ─── Deny everything else ────────────────────────────

@@ -94,16 +94,16 @@ export const ensureUserProfile = async (firebaseUser) => {
 };
 
 // ============================================
-// WITHDRAWAL ACCOUNTS (Firestore per-user)
+// WITHDRAWAL ACCOUNTS (separate collection)
 // ============================================
 
 export const getUserAccounts = async (uid) => {
   try {
-    const result = await getUserData(uid);
-    if (result.success) {
-      return { success: true, accounts: result.data.withdrawalAccounts || [] };
-    }
-    return { success: true, accounts: [] };
+    const accountsRef = collection(db, 'user_accounts');
+    const q = query(accountsRef, where('uid', '==', uid));
+    const snapshot = await getDocs(q);
+    const accounts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    return { success: true, accounts };
   } catch (error) {
     console.error('Get accounts error:', error);
     return { success: true, accounts: [] };
@@ -112,32 +112,38 @@ export const getUserAccounts = async (uid) => {
 
 export const addUserAccount = async (uid, account) => {
   try {
-    const userRef = doc(db, 'users', uid);
-    const snap = await getDoc(userRef);
-    if (!snap.exists()) return { success: false, error: 'User not found' };
-    const existing = snap.data().withdrawalAccounts || [];
+    const accountsRef = collection(db, 'user_accounts');
     const newAccount = {
       ...account,
-      id: Date.now().toString(),
+      uid,
       createdAt: new Date().toISOString()
     };
-    await updateDoc(userRef, { withdrawalAccounts: [...existing, newAccount] });
-    return { success: true, account: newAccount, accounts: [...existing, newAccount] };
+    const docRef = await addDoc(accountsRef, newAccount);
+    // Re-fetch all accounts for this user
+    const q = query(accountsRef, where('uid', '==', uid));
+    const snapshot = await getDocs(q);
+    const accounts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    return { success: true, account: { id: docRef.id, ...newAccount }, accounts };
   } catch (error) {
     console.error('Add account error:', error);
+    if (error.code === 'permission-denied') {
+      return { success: false, error: 'Please deploy updated Firestore rules. See /app/firestore.rules' };
+    }
     return { success: false, error: error.message };
   }
 };
 
 export const deleteUserAccount = async (uid, accountId) => {
   try {
-    const userRef = doc(db, 'users', uid);
-    const snap = await getDoc(userRef);
-    if (!snap.exists()) return { success: false, error: 'User not found' };
-    const existing = snap.data().withdrawalAccounts || [];
-    const updated = existing.filter(a => a.id !== accountId);
-    await updateDoc(userRef, { withdrawalAccounts: updated });
-    return { success: true, accounts: updated };
+    const accountRef = doc(db, 'user_accounts', accountId);
+    const { deleteDoc } = await import('firebase/firestore');
+    await deleteDoc(accountRef);
+    // Re-fetch remaining accounts
+    const accountsRef = collection(db, 'user_accounts');
+    const q = query(accountsRef, where('uid', '==', uid));
+    const snapshot = await getDocs(q);
+    const accounts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    return { success: true, accounts };
   } catch (error) {
     console.error('Delete account error:', error);
     return { success: false, error: error.message };
