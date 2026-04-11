@@ -2,26 +2,23 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { User, Mail, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Trash2, Plus, Camera, Link2, Users, X, Send, MessageCircle } from 'lucide-react';
-import { getReferralCode, generateReferralCode, getDeposits, getWithdrawals, getAccounts, addAccount, deleteAccount } from '../utils/storage';
-import { getReferralStats, registerUserInDirectory } from '../utils/referralSystem';
-import { startTransactionSimulator } from '../utils/transactionSimulator';
-import { useBalance } from '../utils/useBalance';
+import { getAccounts, addAccount, deleteAccount } from '../utils/storage';
+import { getUserDeposits, getUserWithdrawals, getUserData } from '../services/firebaseService';
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import TransactionModal from '../components/TransactionModal';
 
 const Profile = () => {
   const navigate = useNavigate();
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, refreshUser } = useAuth();
   const toast = useToast();
   const fileInputRef = useRef(null);
-  const [referralCode, setReferralCode] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [deposits, setDeposits] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
-  const [balance, refreshBalance] = useBalance();
-  const [referralStats, setReferralStats] = useState({ totalReferrals: 0, totalRewards: 0, recentReferrals: [] });
+  const [balance, setBalance] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [transactionType, setTransactionType] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -31,32 +28,48 @@ const Profile = () => {
   const [accountType, setAccountType] = useState('upi');
   const [formData, setFormData] = useState({ name: '', bankName: '', accountNumber: '', ifsc: '', upiId: '' });
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const [showInviteModal, setShowInviteModal] = useState(false);
-  const [copiedModalLink, setCopiedModalLink] = useState(false);
 
-  const refreshData = () => {
-    setDeposits(getDeposits());
-    setWithdrawals(getWithdrawals());
-    setAccounts(getAccounts());
-    refreshBalance();
-    if (user) setReferralStats(getReferralStats(user.userId));
+  const refreshData = async () => {
+    if (!user?.uid) return;
+    
+    setLoading(true);
+    try {
+      // Fetch user data for balance
+      const userData = await getUserData(user.uid);
+      if (userData.success) {
+        setBalance(userData.data.balance || 0);
+      }
+
+      // Fetch deposits
+      const depositsResult = await getUserDeposits(user.uid);
+      if (depositsResult.success) {
+        setDeposits(depositsResult.deposits);
+      }
+
+      // Fetch withdrawals
+      const withdrawalsResult = await getUserWithdrawals(user.uid);
+      if (withdrawalsResult.success) {
+        setWithdrawals(withdrawalsResult.withdrawals);
+      }
+
+      // Fetch accounts (still from localStorage for now)
+      setAccounts(getAccounts());
+
+      // Refresh user data in auth context
+      await refreshUser();
+    } catch (error) {
+      console.error('Error fetching profile data:', error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     if (!user) return;
-    let code = getReferralCode();
-    if (!code) code = generateReferralCode(user.userId);
-    setReferralCode(code);
-    registerUserInDirectory({ ...user, referralCode: code });
     refreshData();
-    const stopSimulator = startTransactionSimulator(refreshData);
-    return () => stopSimulator();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   if (!user) return null;
-
-  const referralLink = `${window.location.origin}/register?ref=${referralCode}`;
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(referralCode);

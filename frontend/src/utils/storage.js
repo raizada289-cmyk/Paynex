@@ -1,16 +1,13 @@
 // LocalStorage utility functions for Paynex
+// Only keeps essential localStorage items - all transactions are in Firebase
 
 const STORAGE_KEYS = {
   USER: 'paynex_user',
-  BALANCE: 'paynex_balance',
   ACCOUNTS: 'paynex_accounts',
-  DEPOSITS: 'paynex_deposits',
-  WITHDRAWALS: 'paynex_withdrawals',
-  REFERRAL_CODE: 'paynex_referral_code',
   CHAT_MESSAGES: 'paynex_chat_messages'
 };
 
-// User operations
+// User operations (for caching auth state)
 export const saveUser = (user) => {
   localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
 };
@@ -24,17 +21,7 @@ export const clearUser = () => {
   localStorage.removeItem(STORAGE_KEYS.USER);
 };
 
-// Balance operations
-export const saveBalance = (balance) => {
-  localStorage.setItem(STORAGE_KEYS.BALANCE, JSON.stringify(balance));
-};
-
-export const getBalance = () => {
-  const balance = localStorage.getItem(STORAGE_KEYS.BALANCE);
-  return balance ? JSON.parse(balance) : 0;
-};
-
-// Accounts operations
+// Accounts operations (withdrawal accounts - can stay in localStorage)
 export const saveAccounts = (accounts) => {
   localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts));
 };
@@ -60,67 +47,6 @@ export const deleteAccount = (accountId) => {
   const accounts = getAccounts().filter(a => a.id !== accountId);
   saveAccounts(accounts);
   return accounts;
-};
-
-// Deposits operations
-export const saveDeposits = (deposits) => {
-  localStorage.setItem(STORAGE_KEYS.DEPOSITS, JSON.stringify(deposits));
-};
-
-export const getDeposits = () => {
-  const deposits = localStorage.getItem(STORAGE_KEYS.DEPOSITS);
-  return deposits ? JSON.parse(deposits) : [];
-};
-
-export const addDeposit = (deposit) => {
-  const deposits = getDeposits();
-  const newDeposit = {
-    ...deposit,
-    id: Date.now().toString(),
-    status: 'Pending',
-    timestamp: new Date().toISOString()
-  };
-  deposits.unshift(newDeposit);
-  saveDeposits(deposits);
-  return newDeposit;
-};
-
-// Withdrawals operations
-export const saveWithdrawals = (withdrawals) => {
-  localStorage.setItem(STORAGE_KEYS.WITHDRAWALS, JSON.stringify(withdrawals));
-};
-
-export const getWithdrawals = () => {
-  const withdrawals = localStorage.getItem(STORAGE_KEYS.WITHDRAWALS);
-  return withdrawals ? JSON.parse(withdrawals) : [];
-};
-
-export const addWithdrawal = (withdrawal) => {
-  const withdrawals = getWithdrawals();
-  const newWithdrawal = {
-    ...withdrawal,
-    id: Date.now().toString(),
-    status: 'Pending',
-    timestamp: new Date().toISOString()
-  };
-  withdrawals.unshift(newWithdrawal);
-  saveWithdrawals(withdrawals);
-  return newWithdrawal;
-};
-
-// Referral code operations
-export const saveReferralCode = (code) => {
-  localStorage.setItem(STORAGE_KEYS.REFERRAL_CODE, code);
-};
-
-export const getReferralCode = () => {
-  return localStorage.getItem(STORAGE_KEYS.REFERRAL_CODE);
-};
-
-export const generateReferralCode = (userId) => {
-  const code = `${userId}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-  saveReferralCode(code);
-  return code;
 };
 
 // Chat messages operations
