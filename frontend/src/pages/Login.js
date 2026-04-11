@@ -3,9 +3,9 @@ import { motion } from 'framer-motion';
 import { useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../utils/AuthContext';
-import { auth, db } from '../lib/firebase';
-import { signInWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { auth } from '../lib/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { getUserData, updateUserLastLogin } from '../services/firebaseService';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -15,44 +15,15 @@ const Login = () => {
   const [error, setError] = useState('');
   const [shakeKey, setShakeKey] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [showResendVerification, setShowResendVerification] = useState(false);
-  const [resendLoading, setResendLoading] = useState(false);
-  const [unverifiedUser, setUnverifiedUser] = useState(null);
-
-  const handleResendVerification = async () => {
-    if (!unverifiedUser) return;
-    
-    setResendLoading(true);
-    try {
-      await sendEmailVerification(unverifiedUser);
-      setError('Verification email sent! Please check your inbox.');
-      setShowResendVerification(false);
-    } catch (err) {
-      console.error('Resend verification error:', err);
-      if (err.code === 'auth/too-many-requests') {
-        setError('Too many requests. Please wait before trying again.');
-      } else {
-        setError('Failed to send verification email. Please try again.');
-      }
-    } finally {
-      setResendLoading(false);
-    }
-  };
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setShowResendVerification(false);
-    setUnverifiedUser(null);
+    setShowForgotPassword(false);
 
     if (!email.trim() || !password.trim()) {
       setError('Please fill in all fields');
-      setShakeKey(prev => prev + 1);
-      return;
-    }
-
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters');
       setShakeKey(prev => prev + 1);
       return;
     }
@@ -64,38 +35,45 @@ const Login = () => {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
       
-      // Check if email is verified
-      if (!firebaseUser.emailVerified) {
-        setUnverifiedUser(firebaseUser);
-        setError('Please verify your email before logging in. Check your inbox for the verification link.');
-        setShowResendVerification(true);
+      // Get user data from Firestore
+      const result = await getUserData(firebaseUser.uid);
+      
+      if (!result.success) {
+        throw new Error('Failed to load user profile');
+      }
+
+      const userData = result.data;
+
+      // Check if user is banned
+      if (userData.isBanned) {
+        setError('Your account has been banned. Please contact support.');
+        setShowForgotPassword(true);
         setShakeKey(prev => prev + 1);
         setLoading(false);
         return;
       }
-      
-      // Try to get user data from Firestore
-      let userData = null;
-      try {
-        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-        if (userDoc.exists()) {
-          userData = userDoc.data();
-        }
-      } catch (firestoreErr) {
-        console.error('Firestore fetch error:', firestoreErr);
+
+      // Check if user is active
+      if (userData.isActive === false) {
+        setError('Your account has been disabled. Please contact support.');
+        setShowForgotPassword(true);
+        setShakeKey(prev => prev + 1);
+        setLoading(false);
+        return;
       }
 
+      // Update last login
+      await updateUserLastLogin(firebaseUser.uid);
+
       // Create user object for local state
-      const userId = userData?.userId || `PX${firebaseUser.uid.substring(0, 5).toUpperCase()}`;
       const user = {
         email: firebaseUser.email,
-        userId,
+        userId: userData.userId,
         uid: firebaseUser.uid,
-        name: userData?.name || '',
-        balance: userData?.balance || 0,
-        joinDate: userData?.joinDate || firebaseUser.metadata.creationTime || new Date().toISOString(),
-        isAuthenticated: true,
-        emailVerified: true
+        name: userData.name || '',
+        balance: userData.balance || 0,
+        joinDate: userData.joinDate || firebaseUser.metadata.creationTime || new Date().toISOString(),
+        isAuthenticated: true
       };
       
       login(user);
@@ -103,18 +81,23 @@ const Login = () => {
     } catch (err) {
       console.error('Login error:', err);
       let errorMessage = 'Invalid email or password';
+      
       if (err.code === 'auth/user-not-found') {
-        errorMessage = 'No account found with this email';
+        errorMessage = 'Invalid email or password';
       } else if (err.code === 'auth/wrong-password') {
-        errorMessage = 'Incorrect password';
+        errorMessage = 'Invalid email or password';
       } else if (err.code === 'auth/invalid-email') {
-        errorMessage = 'Invalid email address';
+        errorMessage = 'Invalid email or password';
       } else if (err.code === 'auth/too-many-requests') {
         errorMessage = 'Too many attempts. Please try again later';
       } else if (err.code === 'auth/invalid-credential') {
         errorMessage = 'Invalid email or password';
+      } else if (err.message) {
+        errorMessage = err.message;
       }
+      
       setError(errorMessage);
+      setShowForgotPassword(true); // Show forgot password link on any error
       setShakeKey(prev => prev + 1);
     } finally {
       setLoading(false);
@@ -147,7 +130,7 @@ const Login = () => {
 
           <motion.form
             key={shakeKey}
-            animate={error && !showResendVerification ? { x: [0, -6, 6, -4, 4, -2, 2, 0] } : {}}
+            animate={error ? { x: [0, -6, 6, -4, 4, -2, 2, 0] } : {}}
             transition={{ duration: 0.35 }}
             onSubmit={handleSubmit}
             className="space-y-5"
@@ -160,7 +143,7 @@ const Login = () => {
                   data-testid="login-email-input"
                   type="email"
                   value={email}
-                  onChange={e => { setEmail(e.target.value); setError(''); setShowResendVerification(false); }}
+                  onChange={e => { setEmail(e.target.value); setError(''); setShowForgotPassword(false); }}
                   required
                   placeholder="Enter your email"
                   className={`w-full bg-slate-950 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none transition-all ${
@@ -180,7 +163,7 @@ const Login = () => {
                   data-testid="login-password-input"
                   type="password"
                   value={password}
-                  onChange={e => { setPassword(e.target.value); setError(''); setShowResendVerification(false); }}
+                  onChange={e => { setPassword(e.target.value); setError(''); setShowForgotPassword(false); }}
                   required
                   placeholder="Enter your password"
                   className={`w-full bg-slate-950 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none transition-all ${
@@ -196,34 +179,11 @@ const Login = () => {
               <motion.div
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
-                className={`flex flex-col gap-2 rounded-lg px-4 py-3 ${
-                  showResendVerification 
-                    ? 'bg-yellow-500/10 border border-yellow-500/30' 
-                    : 'bg-red-500/10 border border-red-500/30'
-                }`}
+                className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-4 py-3"
                 data-testid="login-error"
               >
-                <div className="flex items-center gap-2">
-                  <AlertCircle size={16} className={showResendVerification ? 'text-yellow-400' : 'text-red-400'} />
-                  <span className={`text-sm font-medium ${showResendVerification ? 'text-yellow-400' : 'text-red-400'}`}>{error}</span>
-                </div>
-                {showResendVerification && (
-                  <button
-                    type="button"
-                    onClick={handleResendVerification}
-                    disabled={resendLoading}
-                    className="text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors text-left disabled:opacity-50 flex items-center gap-2"
-                  >
-                    {resendLoading ? (
-                      <>
-                        <Loader2 size={14} className="animate-spin" />
-                        Sending...
-                      </>
-                    ) : (
-                      'Resend verification email →'
-                    )}
-                  </button>
-                )}
+                <AlertCircle size={16} className="text-red-400" />
+                <span className="text-sm font-medium text-red-400">{error}</span>
               </motion.div>
             )}
 
@@ -244,15 +204,25 @@ const Login = () => {
             </button>
           </motion.form>
 
-          <div className="mt-4 text-center">
-            <Link
-              to="/forgot-password"
-              className="text-slate-400 hover:text-blue-400 text-sm transition-colors"
-              data-testid="login-forgot-password-link"
+          {/* Show forgot password link after wrong password */}
+          {showForgotPassword && (
+            <motion.div
+              initial={{ opacity: 0, y: -5 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-4 text-center bg-slate-800/50 border border-slate-700 rounded-lg p-3"
             >
-              Forgot Password?
-            </Link>
-          </div>
+              <p className="text-slate-300 text-sm mb-2">Forgot password?</p>
+              <a
+                href="https://t.me/paynex_support"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors inline-flex items-center gap-1"
+                data-testid="login-contact-support"
+              >
+                Contact Support →
+              </a>
+            </motion.div>
+          )}
 
           <div className="mt-4 text-center">
             <p className="text-slate-400 text-sm">

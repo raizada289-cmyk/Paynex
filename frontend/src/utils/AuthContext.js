@@ -2,58 +2,77 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import { getUser as getStoredUser, saveUser as storeUser, clearUser as clearStoredUser } from '../utils/storage';
 import { auth } from '../lib/firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { getUserData } from '../services/firebaseService';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => getStoredUser());
   const [firebaseUser, setFirebaseUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  // Sync with Firebase Auth state
+  // Sync with Firebase Auth state and Firestore
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
-      if (!fbUser) {
-        // User signed out from Firebase
+      
+      if (fbUser) {
+        // User is signed in, fetch latest data from Firestore
+        try {
+          const result = await getUserData(fbUser.uid);
+          if (result.success) {
+            const userData = {
+              ...result.data,
+              uid: fbUser.uid,
+              isAuthenticated: true
+            };
+            storeUser(userData);
+            setUser(userData);
+          }
+        } catch (error) {
+          console.error('Error fetching user data:', error);
+        }
+      } else {
+        // User signed out
         clearStoredUser();
         setUser(null);
       }
+      
+      setLoading(false);
     });
 
     return () => unsubscribe();
   }, []);
 
-  // Sync user state with localStorage on visibility change and storage events
+  // Sync user state with localStorage on visibility change
   useEffect(() => {
-    const syncUser = () => {
-      const storedUser = getStoredUser();
-      setUser(storedUser);
-    };
-
-    // Handle tab visibility changes
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        syncUser();
+    const syncUser = async () => {
+      if (document.visibilityState === 'visible' && firebaseUser) {
+        try {
+          const result = await getUserData(firebaseUser.uid);
+          if (result.success) {
+            const userData = {
+              ...result.data,
+              uid: firebaseUser.uid,
+              isAuthenticated: true
+            };
+            storeUser(userData);
+            setUser(userData);
+          }
+        } catch (error) {
+          console.error('Error syncing user data:', error);
+        }
       }
     };
 
-    // Handle storage changes from other tabs
-    const handleStorageChange = (e) => {
-      if (e.key === 'paynex_user') {
-        syncUser();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('storage', handleStorageChange);
+    document.addEventListener('visibilitychange', syncUser);
     window.addEventListener('focus', syncUser);
 
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('storage', handleStorageChange);
+      document.removeEventListener('visibilitychange', syncUser);
       window.removeEventListener('focus', syncUser);
     };
-  }, []);
+  }, [firebaseUser]);
 
   const login = useCallback((userData) => {
     storeUser(userData);
@@ -78,12 +97,29 @@ export const AuthProvider = ({ children }) => {
     });
   }, []);
 
-  const refreshUser = useCallback(() => {
-    setUser(getStoredUser());
-  }, []);
+  const refreshUser = useCallback(async () => {
+    if (firebaseUser) {
+      try {
+        const result = await getUserData(firebaseUser.uid);
+        if (result.success) {
+          const userData = {
+            ...result.data,
+            uid: firebaseUser.uid,
+            isAuthenticated: true
+          };
+          storeUser(userData);
+          setUser(userData);
+        }
+      } catch (error) {
+        console.error('Error refreshing user data:', error);
+      }
+    } else {
+      setUser(getStoredUser());
+    }
+  }, [firebaseUser]);
 
   return (
-    <AuthContext.Provider value={{ user, firebaseUser, login, logout, updateUser, refreshUser }}>
+    <AuthContext.Provider value={{ user, firebaseUser, login, logout, updateUser, refreshUser, loading }}>
       {children}
     </AuthContext.Provider>
   );

@@ -15,7 +15,6 @@ import RedesignedDeposit from './pages/RedesignedDeposit';
 import ImprovedWithdraw from './pages/ImprovedWithdraw';
 import Profile from './pages/Profile';
 import AdminPanel from './pages/AdminPanel';
-import SeedData from './pages/SeedData';
 
 const ADMIN_EMAIL = "raizada289@gmail.com";
 
@@ -49,7 +48,6 @@ function AppRoutes() {
         <Route path="/withdraw" element={<ProtectedRoute><ImprovedWithdraw /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />
-        <Route path="/admin/seed" element={<AdminRoute><SeedData /></AdminRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Footer />
