@@ -1,58 +1,62 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../utils/AuthContext';
-import { db } from '../lib/firebase';
-import { 
-  collection, 
-  getDocs, 
-  doc, 
-  updateDoc, 
-  query, 
-  orderBy,
-  getDoc,
-  serverTimestamp
-} from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  Users, 
-  ArrowLeftRight, 
-  CheckCircle, 
-  XCircle, 
-  RefreshCw,
-  Shield,
-  TrendingUp,
-  TrendingDown,
-  Clock,
-  AlertCircle,
-  Database,
-  Search,
-  Eye,
-  X,
-  Image,
-  ExternalLink,
-  ArrowLeft
+  Users, ArrowLeftRight, CheckCircle, XCircle, RefreshCw, Shield, TrendingUp, TrendingDown,
+  Clock, AlertCircle, Search, Eye, X, Image as ImageIcon, DollarSign, Ban, UserCheck, UserX, 
+  Key, Activity, Filter, Edit2, Save, Plus, Minus, Mail, Calendar
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { 
+  getAllUsers, searchUsers, getAllDeposits, getAllWithdrawals,
+  approveDeposit, rejectDeposit, approveWithdrawal, rejectWithdrawal,
+  updateBalance, updateUserStatus, getAdminLogs
+} from '../services/firebaseService';
 
 const ADMIN_EMAIL = "raizada289@gmail.com";
 
 const AdminPanel = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  
+  // Tab state
   const [activeTab, setActiveTab] = useState('users');
+  
+  // Data states
   const [users, setUsers] = useState([]);
-  const [transactions, setTransactions] = useState([]);
+  const [deposits, setDeposits] = useState([]);
+  const [withdrawals, setWithdrawals] = useState([]);
+  const [adminLogs, setAdminLogs] = useState([]);
+  
+  // UI states
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('all');
+  
+  // Modal states
   const [selectedUser, setSelectedUser] = useState(null);
+  const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [imageModal, setImageModal] = useState(null);
+  const [balanceModal, setBalanceModal] = useState(null);
+  const [passwordModal, setPasswordModal] = useState(null);
+  
+  // Balance modal state
+  const [balanceAction, setBalanceAction] = useState('set');
+  const [balanceAmount, setBalanceAmount] = useState('');
+  
+  // Password modal state
+  const [newPassword, setNewPassword] = useState('');
+  
+  // Stats
   const [stats, setStats] = useState({
     totalUsers: 0,
-    totalDeposits: 0,
-    totalWithdrawals: 0,
-    pendingTransactions: 0
+    activeUsers: 0,
+    bannedUsers: 0,
+    pendingDeposits: 0,
+    pendingWithdrawals: 0,
+    totalDepositsAmount: 0,
+    totalWithdrawalsAmount: 0
   });
 
   // Check admin access
@@ -62,17 +66,22 @@ const AdminPanel = () => {
     }
   }, [user, navigate]);
 
-  // Fetch data
+  // Fetch all data
   useEffect(() => {
     if (user?.email === ADMIN_EMAIL) {
-      fetchData();
+      fetchAllData();
     }
   }, [user]);
 
-  const fetchData = async () => {
+  const fetchAllData = async () => {
     setLoading(true);
     try {
-      await Promise.all([fetchUsers(), fetchTransactions()]);
+      await Promise.all([
+        fetchUsers(),
+        fetchDeposits(),
+        fetchWithdrawals(),
+        fetchAdminLogs()
+      ]);
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
@@ -81,788 +90,1025 @@ const AdminPanel = () => {
   };
 
   const fetchUsers = async () => {
-    try {
-      const usersRef = collection(db, 'users');
-      const snapshot = await getDocs(usersRef);
-      const usersData = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      setUsers(usersData);
-      setStats(prev => ({ ...prev, totalUsers: usersData.length }));
-    } catch (error) {
-      console.error('Error fetching users:', error);
+    const result = await getAllUsers();
+    if (result.success) {
+      setUsers(result.users);
+      updateUserStats(result.users);
     }
   };
 
-  const fetchTransactions = async () => {
-    try {
-      const transactionsRef = collection(db, 'transactions');
-      const q = query(transactionsRef, orderBy('timestamp', 'desc'));
-      const snapshot = await getDocs(q);
-      const transactionsData = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      setTransactions(transactionsData);
-      
-      const deposits = transactionsData.filter(t => t.type === 'deposit');
-      const withdrawals = transactionsData.filter(t => t.type === 'withdrawal');
-      const pending = transactionsData.filter(t => t.status === 'pending');
-      
-      setStats(prev => ({
-        ...prev,
-        totalDeposits: deposits.length,
-        totalWithdrawals: withdrawals.length,
-        pendingTransactions: pending.length
-      }));
-    } catch (error) {
-      console.error('Error fetching transactions:', error);
+  const fetchDeposits = async () => {
+    const result = await getAllDeposits();
+    if (result.success) {
+      setDeposits(result.deposits);
+      updateDepositStats(result.deposits);
     }
   };
 
-  const getUserBalance = (userId) => {
-    const userObj = users.find(u => u.userId === userId || u.id === userId);
-    return userObj?.balance || 0;
+  const fetchWithdrawals = async () => {
+    const result = await getAllWithdrawals();
+    if (result.success) {
+      setWithdrawals(result.withdrawals);
+      updateWithdrawalStats(result.withdrawals);
+    }
   };
 
-  const handleApprove = async (transaction) => {
-    setActionLoading(transaction.id);
+  const fetchAdminLogs = async () => {
+    const result = await getAdminLogs(100);
+    if (result.success) {
+      setAdminLogs(result.logs);
+    }
+  };
+
+  const updateUserStats = (usersData) => {
+    setStats(prev => ({
+      ...prev,
+      totalUsers: usersData.length,
+      activeUsers: usersData.filter(u => !u.isBanned && u.isActive !== false).length,
+      bannedUsers: usersData.filter(u => u.isBanned).length
+    }));
+  };
+
+  const updateDepositStats = (depositsData) => {
+    const pending = depositsData.filter(d => d.status === 'pending');
+    const total = depositsData
+      .filter(d => d.status === 'approved')
+      .reduce((sum, d) => sum + (d.amount || 0), 0);
+    
+    setStats(prev => ({
+      ...prev,
+      pendingDeposits: pending.length,
+      totalDepositsAmount: total
+    }));
+  };
+
+  const updateWithdrawalStats = (withdrawalsData) => {
+    const pending = withdrawalsData.filter(w => w.status === 'pending');
+    const total = withdrawalsData
+      .filter(w => w.status === 'approved')
+      .reduce((sum, w) => sum + (w.amount || 0), 0);
+    
+    setStats(prev => ({
+      ...prev,
+      pendingWithdrawals: pending.length,
+      totalWithdrawalsAmount: total
+    }));
+  };
+
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) {
+      fetchUsers();
+      return;
+    }
+    const result = await searchUsers(searchQuery);
+    if (result.success) {
+      setUsers(result.users);
+    }
+  };
+
+  // Transaction handlers
+  const handleApproveDeposit = async (depositId) => {
+    if (!confirm('Approve this deposit? User balance will be increased.')) return;
+    
+    setActionLoading(depositId);
     try {
-      // Update transaction status
-      const transactionRef = doc(db, 'transactions', transaction.id);
-      await updateDoc(transactionRef, {
-        status: 'completed',
-        updatedAt: serverTimestamp()
-      });
-
-      // Find user by uid or userId
-      let userDocId = transaction.uid;
-      if (!userDocId) {
-        const userObj = users.find(u => u.userId === transaction.userId);
-        userDocId = userObj?.id;
+      const result = await approveDeposit(depositId, user.uid);
+      if (result.success) {
+        await fetchAllData();
+        setSelectedTransaction(null);
+        alert('✅ Deposit approved! User balance updated.');
+      } else {
+        alert('❌ Error: ' + result.error);
       }
-
-      if (userDocId) {
-        const userRef = doc(db, 'users', userDocId);
-        const userSnap = await getDoc(userRef);
-        
-        if (userSnap.exists()) {
-          const userData = userSnap.data();
-          const currentBalance = userData.balance || 0;
-          const amount = parseFloat(transaction.amount) || 0;
-          
-          let newBalance;
-          if (transaction.type === 'deposit') {
-            // For deposits, add the INR amount
-            const inrAmount = transaction.inrAmount || Math.floor(amount * 106);
-            newBalance = currentBalance + inrAmount;
-          } else if (transaction.type === 'withdrawal') {
-            newBalance = Math.max(0, currentBalance - amount);
-          }
-          
-          await updateDoc(userRef, {
-            balance: newBalance,
-            updatedAt: serverTimestamp()
-          });
-        }
-      }
-
-      await fetchData();
-      setSelectedTransaction(null);
     } catch (error) {
-      console.error('Error approving transaction:', error);
-      alert('Failed to approve transaction. Please try again.');
+      alert('❌ Failed to approve deposit');
     } finally {
       setActionLoading(null);
     }
   };
 
-  const handleReject = async (transaction) => {
-    setActionLoading(transaction.id);
+  const handleRejectDeposit = async (depositId) => {
+    const reason = prompt('Enter rejection reason (optional):');
+    if (reason === null) return;
+    
+    setActionLoading(depositId);
     try {
-      const transactionRef = doc(db, 'transactions', transaction.id);
-      await updateDoc(transactionRef, {
-        status: 'rejected',
-        updatedAt: serverTimestamp()
-      });
-
-      await fetchData();
-      setSelectedTransaction(null);
+      const result = await rejectDeposit(depositId, user.uid, reason || '');
+      if (result.success) {
+        await fetchAllData();
+        setSelectedTransaction(null);
+        alert('✅ Deposit rejected');
+      } else {
+        alert('❌ Error: ' + result.error);
+      }
     } catch (error) {
-      console.error('Error rejecting transaction:', error);
-      alert('Failed to reject transaction. Please try again.');
+      alert('❌ Failed to reject deposit');
     } finally {
       setActionLoading(null);
     }
   };
 
+  const handleApproveWithdrawal = async (withdrawalId) => {
+    if (!confirm('Approve this withdrawal? User balance will be decreased.')) return;
+    
+    setActionLoading(withdrawalId);
+    try {
+      const result = await approveWithdrawal(withdrawalId, user.uid);
+      if (result.success) {
+        await fetchAllData();
+        setSelectedTransaction(null);
+        alert('✅ Withdrawal approved! User balance deducted.');
+      } else {
+        alert('❌ Error: ' + result.error);
+      }
+    } catch (error) {
+      alert('❌ Failed to approve withdrawal');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRejectWithdrawal = async (withdrawalId) => {
+    const reason = prompt('Enter rejection reason (optional):');
+    if (reason === null) return;
+    
+    setActionLoading(withdrawalId);
+    try {
+      const result = await rejectWithdrawal(withdrawalId, user.uid, reason || '');
+      if (result.success) {
+        await fetchAllData();
+        setSelectedTransaction(null);
+        alert('✅ Withdrawal rejected');
+      } else {
+        alert('❌ Error: ' + result.error);
+      }
+    } catch (error) {
+      alert('❌ Failed to reject withdrawal');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Balance handlers
+  const handleBalanceUpdate = async () => {
+    if (!balanceModal || !balanceAmount) return;
+    
+    const amount = parseFloat(balanceAmount);
+    if (isNaN(amount) || amount < 0) {
+      alert('Please enter a valid amount');
+      return;
+    }
+
+    setActionLoading('balance');
+    try {
+      const result = await updateBalance(
+        balanceModal.uid, 
+        amount, 
+        balanceAction,
+        `Admin ${balanceAction} balance`
+      );
+      
+      if (result.success) {
+        await fetchUsers();
+        setBalanceModal(null);
+        setBalanceAmount('');
+        alert('✅ Balance updated successfully');
+      } else {
+        alert('❌ Error: ' + result.error);
+      }
+    } catch (error) {
+      alert('❌ Failed to update balance');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // User status handlers
+  const handleBanUser = async (uid) => {
+    if (!confirm('Ban this user? They will not be able to login.')) return;
+    
+    setActionLoading(uid);
+    try {
+      const result = await updateUserStatus(uid, 'banned', user.uid);
+      if (result.success) {
+        await fetchUsers();
+        setSelectedUser(null);
+        alert('✅ User banned');
+      } else {
+        alert('❌ Error: ' + result.error);
+      }
+    } catch (error) {
+      alert('❌ Failed to ban user');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleEnableUser = async (uid) => {
+    setActionLoading(uid);
+    try {
+      const result = await updateUserStatus(uid, 'active', user.uid);
+      if (result.success) {
+        await fetchUsers();
+        setSelectedUser(null);
+        alert('✅ User enabled');
+      } else {
+        alert('❌ Error: ' + result.error);
+      }
+    } catch (error) {
+      alert('❌ Failed to enable user');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Password reset handler
+  const handlePasswordReset = async () => {
+    if (!passwordModal || !newPassword) return;
+    
+    if (newPassword.length < 6) {
+      alert('Password must be at least 6 characters');
+      return;
+    }
+
+    if (!confirm(`Set new password for ${passwordModal.email}?`)) return;
+
+    setActionLoading('password');
+    try {
+      // Note: In production, this should be done via Firebase Admin SDK on backend
+      // For now, we'll just log it as an admin action
+      alert('⚠️ Password reset functionality requires Firebase Admin SDK on backend.\nThis feature logs the action but cannot update Firebase Auth password from client.\n\nTo implement: Use Cloud Function with Admin SDK.');
+      
+      setPasswordModal(null);
+      setNewPassword('');
+    } catch (error) {
+      alert('❌ Failed to reset password');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Filter transactions
+  const getFilteredDeposits = () => {
+    if (statusFilter === 'all') return deposits;
+    return deposits.filter(d => d.status === statusFilter);
+  };
+
+  const getFilteredWithdrawals = () => {
+    if (statusFilter === 'all') return withdrawals;
+    return withdrawals.filter(w => w.status === statusFilter);
+  };
+
+  // Format timestamp
   const formatDate = (timestamp) => {
     if (!timestamp) return 'N/A';
-    if (timestamp.toDate) {
-      return timestamp.toDate().toLocaleString();
+    try {
+      if (timestamp.toDate) {
+        return timestamp.toDate().toLocaleString();
+      }
+      return new Date(timestamp).toLocaleString();
+    } catch {
+      return 'N/A';
     }
-    if (timestamp.seconds) {
-      return new Date(timestamp.seconds * 1000).toLocaleString();
-    }
-    return new Date(timestamp).toLocaleString();
   };
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0
-    }).format(amount || 0);
-  };
-
-  const getStatusBadge = (status) => {
-    const statusConfig = {
-      pending: { bg: 'bg-yellow-500/20', text: 'text-yellow-400', icon: Clock },
-      completed: { bg: 'bg-green-500/20', text: 'text-green-400', icon: CheckCircle },
-      rejected: { bg: 'bg-red-500/20', text: 'text-red-400', icon: XCircle }
-    };
-    const config = statusConfig[status?.toLowerCase()] || statusConfig.pending;
-    const Icon = config.icon;
-    
+  if (loading) {
     return (
-      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${config.bg} ${config.text}`}>
-        <Icon className="w-3 h-3" />
-        {status?.charAt(0).toUpperCase() + status?.slice(1) || 'Pending'}
-      </span>
+      <div className="min-h-screen flex items-center justify-center bg-slate-950">
+        <div className="text-center">
+          <RefreshCw className="animate-spin text-blue-500 mx-auto mb-4" size={48} />
+          <p className="text-slate-400">Loading admin panel...</p>
+        </div>
+      </div>
     );
-  };
-
-  // Filter data based on search
-  const filteredUsers = users.filter(u => 
-    u.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    u.userId?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const filteredTransactions = transactions.filter(t =>
-    t.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    t.userId?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  if (!user || user.email !== ADMIN_EMAIL) {
-    return null;
   }
 
-  // Transaction Detail Modal
-  const TransactionDetailModal = ({ transaction, onClose }) => {
-    const userBalance = getUserBalance(transaction.userId);
-    
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-        onClick={onClose}
-      >
-        <motion.div
-          initial={{ scale: 0.95, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.95, opacity: 0 }}
-          className="bg-[#12122a] border border-gray-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
-          onClick={e => e.stopPropagation()}
-        >
-          <div className="p-6 border-b border-gray-800 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-white">Transaction Details</h2>
-            <button onClick={onClose} className="text-gray-400 hover:text-white">
-              <X className="w-6 h-6" />
-            </button>
+  return (
+    <div className="min-h-screen bg-slate-950 pb-20">
+      <div className="max-w-7xl mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-white flex items-center gap-3">
+              <Shield className="text-blue-500" size={32} />
+              Admin Panel
+            </h1>
+            <p className="text-slate-400 mt-1">Manage users, transactions, and system</p>
           </div>
-          
-          <div className="p-6 space-y-6">
-            {/* Basic Info */}
-            <div className="grid grid-cols-2 gap-4">
+          <button
+            onClick={fetchAllData}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors"
+          >
+            <RefreshCw size={18} />
+            Refresh
+          </button>
+        </div>
+
+        {/* Stats Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-400 text-sm mb-1">User ID</p>
-                <p className="text-white font-mono">{transaction.userId}</p>
+                <p className="text-slate-400 text-sm">Total Users</p>
+                <p className="text-3xl font-bold text-white mt-1">{stats.totalUsers}</p>
               </div>
+              <Users className="text-blue-500" size={32} />
+            </div>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-400 text-sm mb-1">Email</p>
-                <p className="text-white">{transaction.email}</p>
+                <p className="text-slate-400 text-sm">Pending Deposits</p>
+                <p className="text-3xl font-bold text-yellow-500 mt-1">{stats.pendingDeposits}</p>
               </div>
+              <TrendingUp className="text-yellow-500" size={32} />
+            </div>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-400 text-sm mb-1">Type</p>
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
-                  transaction.type === 'deposit' 
-                    ? 'bg-green-500/20 text-green-400' 
-                    : 'bg-red-500/20 text-red-400'
-                }`}>
-                  {transaction.type === 'deposit' ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                  {transaction.type?.charAt(0).toUpperCase() + transaction.type?.slice(1)}
-                </span>
+                <p className="text-slate-400 text-sm">Pending Withdrawals</p>
+                <p className="text-3xl font-bold text-orange-500 mt-1">{stats.pendingWithdrawals}</p>
               </div>
+              <TrendingDown className="text-orange-500" size={32} />
+            </div>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-400 text-sm mb-1">Status</p>
-                {getStatusBadge(transaction.status)}
+                <p className="text-slate-400 text-sm">Banned Users</p>
+                <p className="text-3xl font-bold text-red-500 mt-1">{stats.bannedUsers}</p>
               </div>
-              <div>
-                <p className="text-gray-400 text-sm mb-1">Amount</p>
-                <p className="text-white font-bold text-lg">
-                  {transaction.type === 'deposit' 
-                    ? `${transaction.amount} USDT (${formatCurrency(transaction.inrAmount || transaction.amount * 106)})`
-                    : formatCurrency(transaction.amount)
-                  }
-                </p>
+              <Ban className="text-red-500" size={32} />
+            </div>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-1 mb-6 flex gap-2">
+          {['users', 'deposits', 'withdrawals', 'logs'].map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`flex-1 py-3 px-4 rounded-lg font-medium transition-all ${
+                activeTab === tab
+                  ? 'bg-blue-500 text-white'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+            </button>
+          ))}
+        </div>
+
+        {/* Users Tab */}
+        {activeTab === 'users' && (
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div className="flex items-center gap-4 mb-6">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+                  placeholder="Search by email or userId..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-10 pr-4 py-3 text-white focus:outline-none focus:border-blue-500"
+                />
               </div>
-              <div>
-                <p className="text-gray-400 text-sm mb-1">Current User Balance</p>
-                <p className="text-green-400 font-bold text-lg">{formatCurrency(userBalance)}</p>
-              </div>
+              <button
+                onClick={handleSearch}
+                className="px-6 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors"
+              >
+                Search
+              </button>
             </div>
 
-            {/* Transaction ID (for deposits) */}
-            {transaction.txId && (
-              <div>
-                <p className="text-gray-400 text-sm mb-1">Transaction ID</p>
-                <p className="text-white font-mono text-sm bg-[#0a0a1a] p-3 rounded-lg break-all">
-                  {transaction.txId}
-                </p>
-              </div>
-            )}
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-slate-800">
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">User</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Email</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Balance</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Status</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr key={u.uid} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                      <td className="py-3 px-4">
+                        <div>
+                          <p className="text-white font-medium">{u.name || 'N/A'}</p>
+                          <p className="text-slate-500 text-sm">{u.userId || 'N/A'}</p>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-slate-300">{u.email}</td>
+                      <td className="py-3 px-4">
+                        <span className="text-green-400 font-semibold">₹{u.balance || 0}</span>
+                      </td>
+                      <td className="py-3 px-4">
+                        {u.isBanned ? (
+                          <span className="px-2 py-1 bg-red-500/20 text-red-400 rounded text-sm">Banned</span>
+                        ) : u.isActive === false ? (
+                          <span className="px-2 py-1 bg-yellow-500/20 text-yellow-400 rounded text-sm">Disabled</span>
+                        ) : (
+                          <span className="px-2 py-1 bg-green-500/20 text-green-400 rounded text-sm">Active</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <button
+                          onClick={() => setSelectedUser(u)}
+                          className="text-blue-400 hover:text-blue-300 transition-colors"
+                        >
+                          <Eye size={18} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {users.length === 0 && (
+                <div className="text-center py-8 text-slate-400">
+                  No users found
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
-            {/* Network (for deposits) */}
-            {transaction.network && (
-              <div>
-                <p className="text-gray-400 text-sm mb-1">Network</p>
-                <p className="text-white">{transaction.networkName || transaction.network}</p>
-              </div>
-            )}
+        {/* Deposits Tab */}
+        {activeTab === 'deposits' && (
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div className="flex items-center gap-4 mb-6">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="bg-slate-950 border border-slate-800 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500"
+              >
+                <option value="all">All Status</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
 
-            {/* Withdrawal Details */}
-            {transaction.withdrawalDetails && (
-              <div>
-                <p className="text-gray-400 text-sm mb-2">Withdrawal Details</p>
-                <div className="bg-[#0a0a1a] p-4 rounded-lg space-y-2">
-                  <p className="text-white"><span className="text-gray-400">Account:</span> {transaction.withdrawalDetails.accountName}</p>
-                  <p className="text-white"><span className="text-gray-400">Method:</span> {transaction.withdrawalDetails.method}</p>
-                  {transaction.withdrawalDetails.upiId && (
-                    <p className="text-white"><span className="text-gray-400">UPI ID:</span> {transaction.withdrawalDetails.upiId}</p>
-                  )}
-                  {transaction.withdrawalDetails.bankName && (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-slate-800">
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">User</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Amount</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Network</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Status</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Date</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {getFilteredDeposits().map((d) => (
+                    <tr key={d.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                      <td className="py-3 px-4 text-slate-300 text-sm">{users.find(u => u.uid === d.uid)?.email || d.uid}</td>
+                      <td className="py-3 px-4">
+                        <span className="text-green-400 font-semibold">₹{d.amount}</span>
+                      </td>
+                      <td className="py-3 px-4 text-slate-300 text-sm">{d.networkName || d.network}</td>
+                      <td className="py-3 px-4">
+                        {d.status === 'pending' && <span className="px-2 py-1 bg-yellow-500/20 text-yellow-400 rounded text-sm">Pending</span>}
+                        {d.status === 'approved' && <span className="px-2 py-1 bg-green-500/20 text-green-400 rounded text-sm">Approved</span>}
+                        {d.status === 'rejected' && <span className="px-2 py-1 bg-red-500/20 text-red-400 rounded text-sm">Rejected</span>}
+                      </td>
+                      <td className="py-3 px-4 text-slate-400 text-sm">{formatDate(d.createdAt)}</td>
+                      <td className="py-3 px-4">
+                        <button
+                          onClick={() => setSelectedTransaction({ ...d, type: 'deposit' })}
+                          className="text-blue-400 hover:text-blue-300 transition-colors"
+                        >
+                          <Eye size={18} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {getFilteredDeposits().length === 0 && (
+                <div className="text-center py-8 text-slate-400">
+                  No deposits found
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Withdrawals Tab */}
+        {activeTab === 'withdrawals' && (
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div className="flex items-center gap-4 mb-6">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="bg-slate-950 border border-slate-800 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500"
+              >
+                <option value="all">All Status</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-slate-800">
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">User</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Amount</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Method</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Status</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Date</th>
+                    <th className="text-left py-3 px-4 text-slate-400 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {getFilteredWithdrawals().map((w) => (
+                    <tr key={w.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                      <td className="py-3 px-4 text-slate-300 text-sm">{users.find(u => u.uid === w.uid)?.email || w.uid}</td>
+                      <td className="py-3 px-4">
+                        <span className="text-orange-400 font-semibold">₹{w.amount}</span>
+                      </td>
+                      <td className="py-3 px-4 text-slate-300 text-sm">{w.withdrawalDetails?.method || 'N/A'}</td>
+                      <td className="py-3 px-4">
+                        {w.status === 'pending' && <span className="px-2 py-1 bg-yellow-500/20 text-yellow-400 rounded text-sm">Pending</span>}
+                        {w.status === 'approved' && <span className="px-2 py-1 bg-green-500/20 text-green-400 rounded text-sm">Approved</span>}
+                        {w.status === 'rejected' && <span className="px-2 py-1 bg-red-500/20 text-red-400 rounded text-sm">Rejected</span>}
+                      </td>
+                      <td className="py-3 px-4 text-slate-400 text-sm">{formatDate(w.createdAt)}</td>
+                      <td className="py-3 px-4">
+                        <button
+                          onClick={() => setSelectedTransaction({ ...w, type: 'withdrawal' })}
+                          className="text-blue-400 hover:text-blue-300 transition-colors"
+                        >
+                          <Eye size={18} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {getFilteredWithdrawals().length === 0 && (
+                <div className="text-center py-8 text-slate-400">
+                  No withdrawals found
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Activity Logs Tab */}
+        {activeTab === 'logs' && (
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+              <Activity className="text-blue-500" size={24} />
+              Admin Activity Logs
+            </h3>
+            <div className="space-y-2">
+              {adminLogs.map((log, idx) => (
+                <div key={idx} className="bg-slate-950 border border-slate-800 rounded-lg p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-white font-medium">{log.action?.replace(/_/g, ' ').toUpperCase()}</p>
+                      <p className="text-slate-400 text-sm mt-1">
+                        {log.targetUid && `User: ${log.targetUid} | `}
+                        {log.amount && `Amount: ₹${log.amount} | `}
+                        {formatDate(log.timestamp)}
+                      </p>
+                    </div>
+                    <Shield className="text-blue-500" size={20} />
+                  </div>
+                </div>
+              ))}
+              {adminLogs.length === 0 && (
+                <div className="text-center py-8 text-slate-400">
+                  No activity logs yet
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* User Detail Modal */}
+      <AnimatePresence>
+        {selectedUser && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+            onClick={() => setSelectedUser(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.9 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-2xl font-bold text-white">User Details</h3>
+                <button onClick={() => setSelectedUser(null)} className="text-slate-400 hover:text-white">
+                  <X size={24} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-slate-400 text-sm">Name</p>
+                    <p className="text-white font-medium">{selectedUser.name || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400 text-sm">User ID</p>
+                    <p className="text-white font-medium">{selectedUser.userId || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400 text-sm">Email</p>
+                    <p className="text-white font-medium">{selectedUser.email}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400 text-sm">Balance</p>
+                    <p className="text-green-400 font-bold text-xl">₹{selectedUser.balance || 0}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400 text-sm">Total Deposits</p>
+                    <p className="text-white font-medium">₹{selectedUser.totalDeposits || 0}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400 text-sm">Total Withdrawals</p>
+                    <p className="text-white font-medium">₹{selectedUser.totalWithdrawals || 0}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400 text-sm">Joined</p>
+                    <p className="text-white font-medium">{formatDate(selectedUser.createdAt || selectedUser.joinDate)}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400 text-sm">Last Login</p>
+                    <p className="text-white font-medium">{formatDate(selectedUser.lastLogin)}</p>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-800 pt-4">
+                  <h4 className="text-white font-semibold mb-3">Admin Controls</h4>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      onClick={() => { setBalanceModal(selectedUser); setBalanceAction('set'); }}
+                      className="flex items-center justify-center gap-2 px-4 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors"
+                    >
+                      <DollarSign size={18} />
+                      Manage Balance
+                    </button>
+                    <button
+                      onClick={() => setPasswordModal(selectedUser)}
+                      className="flex items-center justify-center gap-2 px-4 py-3 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-colors"
+                    >
+                      <Key size={18} />
+                      Reset Password
+                    </button>
+                    {selectedUser.isBanned ? (
+                      <button
+                        onClick={() => handleEnableUser(selectedUser.uid)}
+                        disabled={actionLoading === selectedUser.uid}
+                        className="flex items-center justify-center gap-2 px-4 py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        <UserCheck size={18} />
+                        Enable User
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleBanUser(selectedUser.uid)}
+                        disabled={actionLoading === selectedUser.uid}
+                        className="flex items-center justify-center gap-2 px-4 py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        <Ban size={18} />
+                        Ban User
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Transaction Detail Modal */}
+      <AnimatePresence>
+        {selectedTransaction && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+            onClick={() => setSelectedTransaction(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.9 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-2xl font-bold text-white">
+                  {selectedTransaction.type === 'deposit' ? 'Deposit' : 'Withdrawal'} Details
+                </h3>
+                <button onClick={() => setSelectedTransaction(null)} className="text-slate-400 hover:text-white">
+                  <X size={24} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-slate-400 text-sm">User Email</p>
+                    <p className="text-white font-medium">{users.find(u => u.uid === selectedTransaction.uid)?.email || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400 text-sm">Amount</p>
+                    <p className="text-green-400 font-bold text-xl">₹{selectedTransaction.amount}</p>
+                  </div>
+                  {selectedTransaction.type === 'deposit' && (
                     <>
-                      <p className="text-white"><span className="text-gray-400">Bank:</span> {transaction.withdrawalDetails.bankName}</p>
-                      <p className="text-white"><span className="text-gray-400">Account:</span> {transaction.withdrawalDetails.accountNumber}</p>
-                      <p className="text-white"><span className="text-gray-400">IFSC:</span> {transaction.withdrawalDetails.ifscCode}</p>
+                      <div>
+                        <p className="text-slate-400 text-sm">Network</p>
+                        <p className="text-white font-medium">{selectedTransaction.networkName || selectedTransaction.network}</p>
+                      </div>
+                      <div>
+                        <p className="text-slate-400 text-sm">Transaction ID</p>
+                        <p className="text-white font-medium break-all">{selectedTransaction.txId}</p>
+                      </div>
                     </>
                   )}
-                </div>
-              </div>
-            )}
-
-            {/* Screenshot (for deposits) */}
-            {transaction.screenshotURL && (
-              <div>
-                <p className="text-gray-400 text-sm mb-2">Payment Screenshot</p>
-                <div className="relative">
-                  <img 
-                    src={transaction.screenshotURL} 
-                    alt="Payment Screenshot" 
-                    className="w-full max-h-64 object-contain rounded-lg bg-[#0a0a1a] cursor-pointer"
-                    onClick={() => setImageModal(transaction.screenshotURL)}
-                  />
-                  <button
-                    onClick={() => setImageModal(transaction.screenshotURL)}
-                    className="absolute top-2 right-2 bg-black/50 text-white p-2 rounded-lg hover:bg-black/70 transition-colors"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Timestamp */}
-            <div>
-              <p className="text-gray-400 text-sm mb-1">Timestamp</p>
-              <p className="text-white">{formatDate(transaction.timestamp)}</p>
-            </div>
-
-            {/* Action Buttons */}
-            {transaction.status?.toLowerCase() === 'pending' && (
-              <div className="flex gap-3 pt-4 border-t border-gray-800">
-                <button
-                  onClick={() => handleApprove(transaction)}
-                  disabled={actionLoading === transaction.id}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-600 hover:bg-green-700 text-white font-medium rounded-xl transition-colors disabled:opacity-50"
-                >
-                  {actionLoading === transaction.id ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <CheckCircle className="w-4 h-4" />
-                  )}
-                  Approve
-                </button>
-                <button
-                  onClick={() => handleReject(transaction)}
-                  disabled={actionLoading === transaction.id}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl transition-colors disabled:opacity-50"
-                >
-                  {actionLoading === transaction.id ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <XCircle className="w-4 h-4" />
-                  )}
-                  Reject
-                </button>
-              </div>
-            )}
-          </div>
-        </motion.div>
-      </motion.div>
-    );
-  };
-
-  // User Impersonate View
-  const UserImpersonateView = ({ userObj, onClose }) => {
-    const userTransactions = transactions.filter(t => t.userId === userObj.userId || t.uid === userObj.id);
-    
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-        onClick={onClose}
-      >
-        <motion.div
-          initial={{ scale: 0.95, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.95, opacity: 0 }}
-          className="bg-[#0a0a1a] border border-gray-800 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
-          onClick={e => e.stopPropagation()}
-        >
-          {/* Header */}
-          <div className="p-6 border-b border-gray-800 flex items-center justify-between sticky top-0 bg-[#0a0a1a] z-10">
-            <div className="flex items-center gap-3">
-              <button onClick={onClose} className="text-gray-400 hover:text-white">
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-              <div>
-                <h2 className="text-xl font-bold text-white">User View: {userObj.name || userObj.email}</h2>
-                <p className="text-gray-400 text-sm">{userObj.userId}</p>
-              </div>
-            </div>
-            <button onClick={onClose} className="text-gray-400 hover:text-white">
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-
-          <div className="p-6 space-y-6">
-            {/* User Info Card */}
-            <div className="bg-[#12122a] border border-gray-800 rounded-xl p-6">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div>
-                  <p className="text-gray-400 text-sm">Email</p>
-                  <p className="text-white font-medium">{userObj.email}</p>
-                </div>
-                <div>
-                  <p className="text-gray-400 text-sm">User ID</p>
-                  <p className="text-white font-mono">{userObj.userId}</p>
-                </div>
-                <div>
-                  <p className="text-gray-400 text-sm">Balance</p>
-                  <p className="text-green-400 font-bold text-xl">{formatCurrency(userObj.balance)}</p>
-                </div>
-                <div>
-                  <p className="text-gray-400 text-sm">Joined</p>
-                  <p className="text-white">{formatDate(userObj.createdAt)}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Actions */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4">
-                <div className="flex items-center gap-3">
-                  <TrendingUp className="w-8 h-8 text-green-400" />
-                  <div>
-                    <p className="text-gray-400 text-sm">Total Deposits</p>
-                    <p className="text-white font-bold text-lg">
-                      {userTransactions.filter(t => t.type === 'deposit').length}
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4">
-                <div className="flex items-center gap-3">
-                  <TrendingDown className="w-8 h-8 text-red-400" />
-                  <div>
-                    <p className="text-gray-400 text-sm">Total Withdrawals</p>
-                    <p className="text-white font-bold text-lg">
-                      {userTransactions.filter(t => t.type === 'withdrawal').length}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* User Transactions */}
-            <div>
-              <h3 className="text-white font-semibold mb-4">Transaction History</h3>
-              <div className="bg-[#12122a] border border-gray-800 rounded-xl overflow-hidden">
-                {userTransactions.length === 0 ? (
-                  <p className="text-gray-500 text-center py-8">No transactions found</p>
-                ) : (
-                  <div className="divide-y divide-gray-800">
-                    {userTransactions.map(txn => (
-                      <div 
-                        key={txn.id} 
-                        className="p-4 hover:bg-[#1a1a3a] cursor-pointer transition-colors"
-                        onClick={() => {
-                          setSelectedUser(null);
-                          setSelectedTransaction(txn);
-                        }}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            {txn.type === 'deposit' ? (
-                              <div className="p-2 bg-green-500/20 rounded-lg">
-                                <TrendingUp className="w-4 h-4 text-green-400" />
-                              </div>
-                            ) : (
-                              <div className="p-2 bg-red-500/20 rounded-lg">
-                                <TrendingDown className="w-4 h-4 text-red-400" />
-                              </div>
-                            )}
-                            <div>
-                              <p className="text-white font-medium capitalize">{txn.type}</p>
-                              <p className="text-gray-400 text-sm">{formatDate(txn.timestamp)}</p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-white font-bold">{formatCurrency(txn.amount)}</p>
-                            {getStatusBadge(txn.status)}
-                          </div>
-                        </div>
+                  {selectedTransaction.type === 'withdrawal' && selectedTransaction.withdrawalDetails && (
+                    <>
+                      <div>
+                        <p className="text-slate-400 text-sm">Method</p>
+                        <p className="text-white font-medium">{selectedTransaction.withdrawalDetails.method}</p>
                       </div>
-                    ))}
+                      <div>
+                        <p className="text-slate-400 text-sm">Account Name</p>
+                        <p className="text-white font-medium">{selectedTransaction.withdrawalDetails.accountName}</p>
+                      </div>
+                      {selectedTransaction.withdrawalDetails.upiId && (
+                        <div>
+                          <p className="text-slate-400 text-sm">UPI ID</p>
+                          <p className="text-white font-medium">{selectedTransaction.withdrawalDetails.upiId}</p>
+                        </div>
+                      )}
+                      {selectedTransaction.withdrawalDetails.bankName && (
+                        <>
+                          <div>
+                            <p className="text-slate-400 text-sm">Bank Name</p>
+                            <p className="text-white font-medium">{selectedTransaction.withdrawalDetails.bankName}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-400 text-sm">Account Number</p>
+                            <p className="text-white font-medium">{selectedTransaction.withdrawalDetails.accountNumber}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-400 text-sm">IFSC Code</p>
+                            <p className="text-white font-medium">{selectedTransaction.withdrawalDetails.ifscCode}</p>
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+                  <div>
+                    <p className="text-slate-400 text-sm">Status</p>
+                    <p className="text-white font-medium capitalize">{selectedTransaction.status}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400 text-sm">Submitted At</p>
+                    <p className="text-white font-medium">{formatDate(selectedTransaction.createdAt)}</p>
+                  </div>
+                </div>
+
+                {selectedTransaction.type === 'deposit' && selectedTransaction.screenshotUrl && (
+                  <div>
+                    <p className="text-slate-400 text-sm mb-2">Screenshot</p>
+                    <img
+                      src={selectedTransaction.screenshotUrl}
+                      alt="Transaction screenshot"
+                      className="w-full rounded-lg border border-slate-800 cursor-pointer hover:opacity-80 transition-opacity"
+                      onClick={() => setImageModal(selectedTransaction.screenshotUrl)}
+                    />
+                  </div>
+                )}
+
+                {selectedTransaction.status === 'pending' && (
+                  <div className="border-t border-slate-800 pt-4">
+                    <h4 className="text-white font-semibold mb-3">Actions</h4>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        onClick={() => selectedTransaction.type === 'deposit' 
+                          ? handleApproveDeposit(selectedTransaction.id)
+                          : handleApproveWithdrawal(selectedTransaction.id)
+                        }
+                        disabled={actionLoading === selectedTransaction.id}
+                        className="flex items-center justify-center gap-2 px-4 py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        <CheckCircle size={18} />
+                        {actionLoading === selectedTransaction.id ? 'Processing...' : 'Approve'}
+                      </button>
+                      <button
+                        onClick={() => selectedTransaction.type === 'deposit'
+                          ? handleRejectDeposit(selectedTransaction.id)
+                          : handleRejectWithdrawal(selectedTransaction.id)
+                        }
+                        disabled={actionLoading === selectedTransaction.id}
+                        className="flex items-center justify-center gap-2 px-4 py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        <XCircle size={18} />
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {selectedTransaction.status === 'rejected' && selectedTransaction.rejectionReason && (
+                  <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
+                    <p className="text-red-400 text-sm font-medium">Rejection Reason:</p>
+                    <p className="text-red-300 mt-1">{selectedTransaction.rejectionReason}</p>
                   </div>
                 )}
               </div>
-            </div>
-          </div>
-        </motion.div>
-      </motion.div>
-    );
-  };
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-  // Image Modal
-  const ImageModal = ({ src, onClose }) => (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/90 z-[60] flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <button 
-        onClick={onClose}
-        className="absolute top-4 right-4 text-white bg-black/50 p-2 rounded-full hover:bg-black/70"
-      >
-        <X className="w-6 h-6" />
-      </button>
-      <img src={src} alt="Full Screenshot" className="max-w-full max-h-full object-contain" />
-    </motion.div>
-  );
-
-  return (
-    <div className="min-h-screen bg-[#0a0a1a] pt-20 pb-24 px-4">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <motion.div 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <Shield className="w-8 h-8 text-blue-500" />
-                <h1 className="text-3xl font-bold text-white">Admin Panel</h1>
-              </div>
-              <p className="text-gray-400">Manage users and transactions</p>
-            </div>
-            <Link
-              to="/admin/seed"
-              className="flex items-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
-              data-testid="seed-data-link"
-            >
-              <Database className="w-4 h-4" />
-              Seed Data
-            </Link>
-          </div>
-        </motion.div>
-
-        {/* Search Bar */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
-          className="mb-6"
-        >
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by email or userId..."
-              className="w-full bg-[#12122a] border border-gray-800 rounded-xl pl-12 pr-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
-              data-testid="admin-search-input"
-            />
-          </div>
-        </motion.div>
-
-        {/* Stats Cards */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
-        >
-          <div className="bg-[#12122a] border border-gray-800 rounded-xl p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-500/20 rounded-lg">
-                <Users className="w-5 h-5 text-blue-400" />
-              </div>
-              <div>
-                <p className="text-gray-400 text-sm">Total Users</p>
-                <p className="text-2xl font-bold text-white">{stats.totalUsers}</p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-[#12122a] border border-gray-800 rounded-xl p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-green-500/20 rounded-lg">
-                <TrendingUp className="w-5 h-5 text-green-400" />
-              </div>
-              <div>
-                <p className="text-gray-400 text-sm">Deposits</p>
-                <p className="text-2xl font-bold text-white">{stats.totalDeposits}</p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-[#12122a] border border-gray-800 rounded-xl p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-red-500/20 rounded-lg">
-                <TrendingDown className="w-5 h-5 text-red-400" />
-              </div>
-              <div>
-                <p className="text-gray-400 text-sm">Withdrawals</p>
-                <p className="text-2xl font-bold text-white">{stats.totalWithdrawals}</p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-[#12122a] border border-gray-800 rounded-xl p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-yellow-500/20 rounded-lg">
-                <AlertCircle className="w-5 h-5 text-yellow-400" />
-              </div>
-              <div>
-                <p className="text-gray-400 text-sm">Pending</p>
-                <p className="text-2xl font-bold text-white">{stats.pendingTransactions}</p>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Tabs */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="flex gap-2 mb-6"
-        >
-          <button
-            onClick={() => setActiveTab('users')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium transition-all ${
-              activeTab === 'users'
-                ? 'bg-blue-600 text-white'
-                : 'bg-[#12122a] text-gray-400 hover:text-white border border-gray-800'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            Users
-          </button>
-          <button
-            onClick={() => setActiveTab('transactions')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium transition-all ${
-              activeTab === 'transactions'
-                ? 'bg-blue-600 text-white'
-                : 'bg-[#12122a] text-gray-400 hover:text-white border border-gray-800'
-            }`}
-          >
-            <ArrowLeftRight className="w-4 h-4" />
-            Transactions
-          </button>
-          <button
-            onClick={fetchData}
-            disabled={loading}
-            className="ml-auto flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium bg-[#12122a] text-gray-400 hover:text-white border border-gray-800 transition-all"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-        </motion.div>
-
-        {/* Content */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="bg-[#12122a] border border-gray-800 rounded-xl overflow-hidden"
-        >
-          {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <RefreshCw className="w-8 h-8 text-blue-500 animate-spin" />
-            </div>
-          ) : activeTab === 'users' ? (
-            /* Users Table */
-            <div className="overflow-x-auto">
-              <table className="w-full" data-testid="users-table">
-                <thead className="bg-[#0a0a1a] border-b border-gray-800">
-                  <tr>
-                    <th className="text-left text-gray-400 font-medium px-6 py-4">Email</th>
-                    <th className="text-left text-gray-400 font-medium px-6 py-4">User ID</th>
-                    <th className="text-right text-gray-400 font-medium px-6 py-4">Balance</th>
-                    <th className="text-left text-gray-400 font-medium px-6 py-4">Created At</th>
-                    <th className="text-center text-gray-400 font-medium px-6 py-4">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredUsers.length === 0 ? (
-                    <tr>
-                      <td colSpan="5" className="text-center text-gray-500 py-12">
-                        No users found
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredUsers.map((userObj) => (
-                      <tr key={userObj.id} className="border-b border-gray-800/50 hover:bg-[#1a1a3a] transition-colors">
-                        <td className="px-6 py-4">
-                          <span className="text-white">{userObj.email || 'N/A'}</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="text-gray-400 font-mono text-sm">{userObj.userId || userObj.id}</span>
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <span className="text-green-400 font-medium">{formatCurrency(userObj.balance)}</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="text-gray-400 text-sm">{formatDate(userObj.createdAt)}</span>
-                        </td>
-                        <td className="px-6 py-4 text-center">
-                          <button
-                            onClick={() => setSelectedUser(userObj)}
-                            className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg transition-colors mx-auto"
-                            data-testid={`view-user-${userObj.id}`}
-                          >
-                            <Eye className="w-3 h-3" />
-                            View
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            /* Transactions Table */
-            <div className="overflow-x-auto">
-              <table className="w-full" data-testid="transactions-table">
-                <thead className="bg-[#0a0a1a] border-b border-gray-800">
-                  <tr>
-                    <th className="text-left text-gray-400 font-medium px-6 py-4">User</th>
-                    <th className="text-left text-gray-400 font-medium px-6 py-4">Type</th>
-                    <th className="text-right text-gray-400 font-medium px-6 py-4">Amount</th>
-                    <th className="text-left text-gray-400 font-medium px-6 py-4">Status</th>
-                    <th className="text-left text-gray-400 font-medium px-6 py-4">Timestamp</th>
-                    <th className="text-center text-gray-400 font-medium px-6 py-4">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredTransactions.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" className="text-center text-gray-500 py-12">
-                        No transactions found
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredTransactions.map((transaction) => (
-                      <tr 
-                        key={transaction.id} 
-                        className="border-b border-gray-800/50 hover:bg-[#1a1a3a] transition-colors cursor-pointer"
-                        onClick={() => setSelectedTransaction(transaction)}
-                      >
-                        <td className="px-6 py-4">
-                          <div>
-                            <p className="text-white text-sm">{transaction.email || 'N/A'}</p>
-                            <p className="text-gray-500 font-mono text-xs">{transaction.userId}</p>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
-                            transaction.type === 'deposit' 
-                              ? 'bg-green-500/20 text-green-400' 
-                              : 'bg-red-500/20 text-red-400'
-                          }`}>
-                            {transaction.type === 'deposit' ? (
-                              <TrendingUp className="w-3 h-3" />
-                            ) : (
-                              <TrendingDown className="w-3 h-3" />
-                            )}
-                            {transaction.type?.charAt(0).toUpperCase() + transaction.type?.slice(1) || 'N/A'}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <span className="text-white font-medium">{formatCurrency(transaction.amount)}</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          {getStatusBadge(transaction.status)}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="text-gray-400 text-sm">{formatDate(transaction.timestamp)}</span>
-                        </td>
-                        <td className="px-6 py-4 text-center" onClick={e => e.stopPropagation()}>
-                          <button
-                            onClick={() => setSelectedTransaction(transaction)}
-                            className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg transition-colors mx-auto"
-                          >
-                            <Eye className="w-3 h-3" />
-                            Details
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </motion.div>
-      </div>
-
-      {/* Modals */}
+      {/* Balance Modal */}
       <AnimatePresence>
-        {selectedTransaction && (
-          <TransactionDetailModal 
-            transaction={selectedTransaction} 
-            onClose={() => setSelectedTransaction(null)} 
-          />
+        {balanceModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+            onClick={() => { setBalanceModal(null); setBalanceAmount(''); }}
+          >
+            <motion.div
+              initial={{ scale: 0.9 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.9 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-md w-full"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-2xl font-bold text-white">Manage Balance</h3>
+                <button onClick={() => { setBalanceModal(null); setBalanceAmount(''); }} className="text-slate-400 hover:text-white">
+                  <X size={24} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <p className="text-slate-400 text-sm">User</p>
+                  <p className="text-white font-medium">{balanceModal.email}</p>
+                  <p className="text-green-400 text-lg font-bold mt-1">Current Balance: ₹{balanceModal.balance || 0}</p>
+                </div>
+
+                <div>
+                  <label className="text-slate-300 text-sm font-medium mb-2 block">Action</label>
+                  <select
+                    value={balanceAction}
+                    onChange={(e) => setBalanceAction(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="set">Set Balance</option>
+                    <option value="increase">Increase Balance</option>
+                    <option value="decrease">Decrease Balance</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-slate-300 text-sm font-medium mb-2 block">Amount</label>
+                  <input
+                    type="number"
+                    value={balanceAmount}
+                    onChange={(e) => setBalanceAmount(e.target.value)}
+                    placeholder="Enter amount"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <button
+                  onClick={handleBalanceUpdate}
+                  disabled={actionLoading === 'balance'}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors disabled:opacity-50"
+                >
+                  <Save size={18} />
+                  {actionLoading === 'balance' ? 'Updating...' : 'Update Balance'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
         )}
-        {selectedUser && (
-          <UserImpersonateView 
-            userObj={selectedUser} 
-            onClose={() => setSelectedUser(null)} 
-          />
+      </AnimatePresence>
+
+      {/* Password Reset Modal */}
+      <AnimatePresence>
+        {passwordModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+            onClick={() => { setPasswordModal(null); setNewPassword(''); }}
+          >
+            <motion.div
+              initial={{ scale: 0.9 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.9 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-md w-full"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-2xl font-bold text-white">Reset Password</h3>
+                <button onClick={() => { setPasswordModal(null); setNewPassword(''); }} className="text-slate-400 hover:text-white">
+                  <X size={24} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <p className="text-slate-400 text-sm">User</p>
+                  <p className="text-white font-medium">{passwordModal.email}</p>
+                </div>
+
+                <div>
+                  <label className="text-slate-300 text-sm font-medium mb-2 block">New Password</label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter new password (min 6 characters)"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3">
+                  <p className="text-yellow-400 text-xs">
+                    Note: Password reset requires Firebase Admin SDK on backend. This is a placeholder for the feature.
+                  </p>
+                </div>
+
+                <button
+                  onClick={handlePasswordReset}
+                  disabled={actionLoading === 'password'}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-colors disabled:opacity-50"
+                >
+                  <Key size={18} />
+                  {actionLoading === 'password' ? 'Resetting...' : 'Reset Password'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
         )}
+      </AnimatePresence>
+
+      {/* Image Preview Modal */}
+      <AnimatePresence>
         {imageModal && (
-          <ImageModal src={imageModal} onClose={() => setImageModal(null)} />
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4"
+            onClick={() => setImageModal(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.9 }}
+              className="max-w-4xl w-full"
+            >
+              <img
+                src={imageModal}
+                alt="Screenshot preview"
+                className="w-full h-auto rounded-lg"
+              />
+              <button
+                onClick={() => setImageModal(null)}
+                className="mt-4 mx-auto block px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-lg transition-colors"
+              >
+                Close
+              </button>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>
