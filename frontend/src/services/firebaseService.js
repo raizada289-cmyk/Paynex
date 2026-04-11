@@ -72,9 +72,15 @@ export const updateUserLastLogin = async (uid) => {
 export const getAllUsers = async () => {
   try {
     const usersRef = collection(db, 'users');
-    const q = query(usersRef, orderBy('createdAt', 'desc'));
+    const q = query(usersRef, limit(200));
     const snapshot = await getDocs(q);
-    const users = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+    const users = snapshot.docs
+      .map(doc => ({ uid: doc.id, ...doc.data() }))
+      .sort((a, b) => {
+        const ta = a.createdAt?.toMillis?.() || 0;
+        const tb = b.createdAt?.toMillis?.() || 0;
+        return tb - ta;
+      });
     return { success: true, users };
   } catch (error) {
     console.error('Get all users error:', error);
@@ -85,7 +91,8 @@ export const getAllUsers = async () => {
 export const searchUsers = async (searchTerm) => {
   try {
     const usersRef = collection(db, 'users');
-    const snapshot = await getDocs(usersRef);
+    const q = query(usersRef, limit(200));
+    const snapshot = await getDocs(q);
     const users = snapshot.docs
       .map(doc => ({ uid: doc.id, ...doc.data() }))
       .filter(user => 
@@ -280,9 +287,9 @@ export const getAllDeposits = async (statusFilter = null) => {
     const depositsRef = collection(db, 'deposits');
     let q;
     if (statusFilter) {
-      q = query(depositsRef, where('status', '==', statusFilter));
+      q = query(depositsRef, where('status', '==', statusFilter), limit(200));
     } else {
-      q = query(depositsRef);
+      q = query(depositsRef, limit(200));
     }
     const snapshot = await getDocs(q);
     const deposits = snapshot.docs
@@ -304,9 +311,9 @@ export const getAllWithdrawals = async (statusFilter = null) => {
     const withdrawalsRef = collection(db, 'withdrawals');
     let q;
     if (statusFilter) {
-      q = query(withdrawalsRef, where('status', '==', statusFilter));
+      q = query(withdrawalsRef, where('status', '==', statusFilter), limit(200));
     } else {
-      q = query(withdrawalsRef);
+      q = query(withdrawalsRef, limit(200));
     }
     const snapshot = await getDocs(q);
     const withdrawals = snapshot.docs

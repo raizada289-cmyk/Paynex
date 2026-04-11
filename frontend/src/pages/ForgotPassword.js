@@ -32,7 +32,7 @@ const ForgotPassword = () => {
               </p>
               
               <a
-                href="https://t.me/paynex_support"
+                href={process.env.REACT_APP_SUPPORT_URL || "https://t.me/paynex_support"}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold transition-all hover:-translate-y-0.5"

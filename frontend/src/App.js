@@ -16,7 +16,7 @@ import ImprovedWithdraw from './pages/ImprovedWithdraw';
 import Profile from './pages/Profile';
 import AdminPanel from './pages/AdminPanel';
 
-const ADMIN_EMAIL = "raizada289@gmail.com";
+const ADMIN_EMAIL = process.env.REACT_APP_ADMIN_EMAIL;
 
 const ProtectedRoute = ({ children }) => {
   const { user } = useAuth();

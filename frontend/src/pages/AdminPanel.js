@@ -13,7 +13,7 @@ import {
   updateBalance, updateUserStatus, getAdminLogs
 } from '../services/firebaseService';
 
-const ADMIN_EMAIL = "raizada289@gmail.com";
+const ADMIN_EMAIL = process.env.REACT_APP_ADMIN_EMAIL;
 
 const AdminPanel = () => {
   const { user } = useAuth();
