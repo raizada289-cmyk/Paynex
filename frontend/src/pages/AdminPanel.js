@@ -12,6 +12,7 @@ import {
   approveDeposit, rejectDeposit, approveWithdrawal, rejectWithdrawal,
   updateBalance, updateUserStatus, getAdminLogs
 } from '../services/firebaseService';
+import { inrToUsdt, formatUsdt } from '../utils/currency';
 
 const ADMIN_EMAIL = "raizada289@gmail.com";
 
@@ -509,7 +510,10 @@ const AdminPanel = () => {
                       </td>
                       <td className="py-3 px-4 text-slate-300">{u.email}</td>
                       <td className="py-3 px-4">
-                        <span className="text-green-400 font-semibold">₹{u.balance || 0}</span>
+                        <div>
+                          <span className="text-green-400 font-semibold">₹{u.balance || 0}</span>
+                          <p className="text-slate-500 text-xs">≈ {formatUsdt(inrToUsdt(u.balance || 0))}</p>
+                        </div>
                       </td>
                       <td className="py-3 px-4">
                         {u.isBanned ? (
@@ -574,7 +578,10 @@ const AdminPanel = () => {
                     <tr key={d.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
                       <td className="py-3 px-4 text-slate-300 text-sm">{users.find(u => u.uid === d.uid)?.email || d.uid}</td>
                       <td className="py-3 px-4">
-                        <span className="text-green-400 font-semibold">₹{d.amount}</span>
+                        <div>
+                          <span className="text-green-400 font-semibold">₹{d.amount}</span>
+                          <p className="text-slate-500 text-xs">≈ {formatUsdt(inrToUsdt(d.amount))}</p>
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-slate-300 text-sm">{d.networkName || d.network}</td>
                       <td className="py-3 px-4">
@@ -637,7 +644,10 @@ const AdminPanel = () => {
                     <tr key={w.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
                       <td className="py-3 px-4 text-slate-300 text-sm">{users.find(u => u.uid === w.uid)?.email || w.uid}</td>
                       <td className="py-3 px-4">
-                        <span className="text-orange-400 font-semibold">₹{w.amount}</span>
+                        <div>
+                          <span className="text-orange-400 font-semibold">₹{w.amount}</span>
+                          <p className="text-slate-500 text-xs">≈ {formatUsdt(inrToUsdt(w.amount))}</p>
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-slate-300 text-sm">{w.withdrawalDetails?.method || 'N/A'}</td>
                       <td className="py-3 px-4">
@@ -741,6 +751,7 @@ const AdminPanel = () => {
                   <div>
                     <p className="text-slate-400 text-sm">Balance</p>
                     <p className="text-green-400 font-bold text-xl">₹{selectedUser.balance || 0}</p>
+                    <p className="text-slate-500 text-sm">≈ {formatUsdt(inrToUsdt(selectedUser.balance || 0))}</p>
                   </div>
                   <div>
                     <p className="text-slate-400 text-sm">Total Deposits</p>
@@ -839,6 +850,7 @@ const AdminPanel = () => {
                   <div>
                     <p className="text-slate-400 text-sm">Amount</p>
                     <p className="text-green-400 font-bold text-xl">₹{selectedTransaction.amount}</p>
+                    <p className="text-slate-500 text-sm">≈ {formatUsdt(inrToUsdt(selectedTransaction.amount))}</p>
                   </div>
                   {selectedTransaction.type === 'deposit' && (
                     <>
@@ -979,6 +991,7 @@ const AdminPanel = () => {
                   <p className="text-slate-400 text-sm">User</p>
                   <p className="text-white font-medium">{balanceModal.email}</p>
                   <p className="text-green-400 text-lg font-bold mt-1">Current Balance: ₹{balanceModal.balance || 0}</p>
+                  <p className="text-slate-500 text-sm">≈ {formatUsdt(inrToUsdt(balanceModal.balance || 0))}</p>
                 </div>
 
                 <div>

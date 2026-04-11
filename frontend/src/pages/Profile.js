@@ -7,6 +7,7 @@ import { getUserDeposits, getUserWithdrawals, getUserData } from '../services/fi
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import TransactionModal from '../components/TransactionModal';
+import { inrToUsdt, formatUsdt, formatInr } from '../utils/currency';
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -191,8 +192,11 @@ const Profile = () => {
             {/* Balance */}
             <div className="bg-gradient-to-br from-blue-600 to-blue-800 border border-blue-500/50 rounded-2xl p-6 flex flex-col justify-center" data-testid="balance-rewards-card">
               <p className="text-blue-200 text-sm mb-2">Total Balance</p>
-              <p className="text-4xl font-bold text-white mb-4" style={{ fontFamily: 'JetBrains Mono, monospace' }} data-testid="profile-balance">
+              <p className="text-4xl font-bold text-white mb-1" style={{ fontFamily: 'JetBrains Mono, monospace' }} data-testid="profile-balance">
                 ₹{balance.toLocaleString('en-IN')}
+              </p>
+              <p className="text-blue-200 text-sm mb-4" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                ≈ {formatUsdt(inrToUsdt(balance))}
               </p>
               <div className="border-t border-blue-400/30 pt-3">
                 <p className="text-blue-200 text-xs mb-1">Referral Rewards</p>
