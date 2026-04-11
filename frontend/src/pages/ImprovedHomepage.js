@@ -1,9 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowRight, Shield, CheckCircle, TrendingUp, Wallet } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ArrowRight, Shield, CheckCircle, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../utils/AuthContext';
-import { getUserData, getUserDeposits, getUserWithdrawals } from '../services/firebaseService';
 import { generateRecentWithdrawals } from '../utils/mockData';
 
 const RATES = {
@@ -12,261 +10,283 @@ const RATES = {
   CDM: 103
 };
 
+const LIST_SIZE = 8;
+
+const isNightTime = () => {
+  const hour = new Date().getHours();
+  return hour >= 22 || hour < 10;
+};
+
+const getRandomDelay = () => {
+  if (isNightTime()) return Math.floor(Math.random() * 20001) + 20000;
+  return Math.floor(Math.random() * 18001) + 2000;
+};
+
+const getMethod = () => {
+  const r = Math.random();
+  if (r < 0.60) return 'UPI';
+  if (r < 0.90) return 'IMPS';
+  return 'CDM';
+};
+
+const getAmountForMethod = (method) => {
+  switch (method) {
+    case 'UPI': return Math.floor(Math.random() * (30000 - 1100 + 1)) + 1100;
+    case 'IMPS': return Math.floor(Math.random() * (70000 - 30000 + 1)) + 30000;
+    case 'CDM': return Math.floor(Math.random() * (80000 - 50000 + 1)) + 50000;
+    default: return 1100;
+  }
+};
+
+const getTimeAgo = (idx) => {
+  const mins = [1, 2, 3, 5, 7, 10, 14, 18, 22, 28, 35, 42, 55];
+  const m = mins[idx % mins.length] + Math.floor(Math.random() * 3);
+  return m < 60 ? `${m} min ago` : `${Math.floor(m / 60)}h ago`;
+};
+
+const getTxCount = () => {
+  const BASE = 9000;
+  const KEY = 'paynex_tx_counter';
+  const now = Math.floor(Date.now() / 86400000);
+  const stored = localStorage.getItem(KEY);
+  if (stored) {
+    const { count, day } = JSON.parse(stored);
+    const diff = now - day;
+    if (diff > 0) {
+      const next = count + diff * 100;
+      localStorage.setItem(KEY, JSON.stringify({ count: next, day: now }));
+      return next;
+    }
+    return count;
+  }
+  localStorage.setItem(KEY, JSON.stringify({ count: BASE, day: now }));
+  return BASE;
+};
+
+const buildWithdrawal = (name, idx) => {
+  const method = getMethod();
+  return {
+    name,
+    method,
+    amount: getAmountForMethod(method),
+    timeAgo: getTimeAgo(idx),
+    _uid: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  };
+};
+
 const ImprovedHomepage = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [usdtAmount, setUsdtAmount] = useState('');
   const [inrAmount, setInrAmount] = useState(0);
-  const [selectedMethod, setSelectedMethod] = useState('UPI');
-  
-  // Real user data
-  const [balance, setBalance] = useState(0);
-  const [totalDeposits, setTotalDeposits] = useState(0);
-  const [totalWithdrawals, setTotalWithdrawals] = useState(0);
-  const [pendingDeposits, setPendingDeposits] = useState(0);
-  const [loading, setLoading] = useState(true);
-  
-  // UI Demo Data (for display only - not stored in Firebase)
-  const [recentWithdrawals] = useState(() => generateRecentWithdrawals().slice(0, 10));
-  const [totalTxCounter] = useState(() => 8000 + Math.floor(Math.random() * 2000)); // Display: 8000-10000
+  const [txCount] = useState(() => getTxCount());
+  const allWithdrawalsRef = useRef(generateRecentWithdrawals());
+  const poolIndexRef = useRef(LIST_SIZE);
+  const timeIndexRef = useRef(0);
+  const [displayedWithdrawals, setDisplayedWithdrawals] = useState(() => {
+    const initial = allWithdrawalsRef.current.slice(0, LIST_SIZE);
+    return initial.map((w, i) => buildWithdrawal(w.name, i));
+  });
+
+  const getNextWithdrawal = useCallback(() => {
+    const pool = allWithdrawalsRef.current;
+    const idx = poolIndexRef.current % pool.length;
+    poolIndexRef.current = idx + 1;
+    timeIndexRef.current = 0;
+    return buildWithdrawal(pool[idx].name, 0);
+  }, []);
 
   useEffect(() => {
-    const fetchUserData = async () => {
-      if (!user?.uid) {
-        setLoading(false);
-        return;
-      }
-
-      try {
-        // Fetch user balance
-        const userData = await getUserData(user.uid);
-        if (userData.success) {
-          setBalance(userData.data.balance || 0);
-        }
-
-        // Fetch deposits
-        const depositsResult = await getUserDeposits(user.uid);
-        if (depositsResult.success) {
-          const deposits = depositsResult.deposits;
-          setTotalDeposits(deposits.filter(d => d.status === 'approved').length);
-          setPendingDeposits(deposits.filter(d => d.status === 'pending').length);
-        }
-
-        // Fetch withdrawals
-        const withdrawalsResult = await getUserWithdrawals(user.uid);
-        if (withdrawalsResult.success) {
-          setTotalWithdrawals(withdrawalsResult.withdrawals.filter(w => w.status === 'approved').length);
-        }
-      } catch (error) {
-        console.error('Error fetching homepage data:', error);
-      } finally {
-        setLoading(false);
-      }
+    let timeout;
+    const scheduleNext = () => {
+      const delay = getRandomDelay();
+      timeout = setTimeout(() => {
+        const newItem = getNextWithdrawal();
+        setDisplayedWithdrawals(prev => [newItem, ...prev.slice(0, LIST_SIZE - 1)]);
+        scheduleNext();
+      }, delay);
     };
+    scheduleNext();
+    return () => clearTimeout(timeout);
+  }, [getNextWithdrawal]);
 
-    fetchUserData();
-  }, [user]);
-
-  const calculateINR = (usdt) => {
-    if (!usdt || isNaN(usdt)) return 0;
-    return Math.floor(parseFloat(usdt) * RATES[selectedMethod]);
+  const handleUsdtChange = (e) => {
+    const value = e.target.value;
+    setUsdtAmount(value);
+    const inr = value ? parseFloat(value) * RATES.UPI : 0;
+    setInrAmount(inr);
   };
 
-  const handleUSDTChange = (e) => {
-    const val = e.target.value;
-    setUsdtAmount(val);
-    setInrAmount(calculateINR(val));
+  const handleSellNow = () => {
+    navigate('/deposit');
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 pb-20">
-      <div className="max-w-7xl mx-auto px-4 py-8">
+    <div className="min-h-screen pb-24 bg-slate-950">
+      <div className="max-w-7xl mx-auto px-4 py-16 sm:px-6 lg:px-8">
         {/* Hero Section */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-center mb-12"
+          className="text-center mb-16"
         >
-          <h1 className="text-5xl md:text-6xl font-bold text-white mb-4">
-            Welcome to <span className="text-blue-500">Paynex</span>
+          <h1 className="text-5xl md:text-7xl font-extrabold mb-6" style={{ fontFamily: 'Outfit, sans-serif' }}>
+            <span className="bg-gradient-to-r from-blue-400 via-blue-500 to-purple-600 text-transparent bg-clip-text">
+              Sell USDT.
+            </span>
+            <br />
+            <span className="text-white">Get INR Instantly.</span>
           </h1>
-          <p className="text-xl text-slate-400 mb-8">
-            Fast & Secure Crypto to INR Exchange
+          <p className="text-xl text-slate-400 mb-8 max-w-2xl mx-auto">
+            Simple, fast, and secure USDT to INR exchange
           </p>
-
-          {/* User Stats */}
-          {!loading && user && (
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8 max-w-4xl mx-auto">
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
-                <Wallet className="text-green-500 mx-auto mb-2" size={32} />
-                <p className="text-slate-400 text-sm">Balance</p>
-                <p className="text-2xl font-bold text-white">₹{balance.toLocaleString('en-IN')}</p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
-                <TrendingUp className="text-blue-500 mx-auto mb-2" size={32} />
-                <p className="text-slate-400 text-sm">Total Deposits</p>
-                <p className="text-2xl font-bold text-white">{totalDeposits}</p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
-                <CheckCircle className="text-purple-500 mx-auto mb-2" size={32} />
-                <p className="text-slate-400 text-sm">Withdrawals</p>
-                <p className="text-2xl font-bold text-white">{totalWithdrawals}</p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
-                <Shield className="text-yellow-500 mx-auto mb-2" size={32} />
-                <p className="text-slate-400 text-sm">Pending</p>
-                <p className="text-2xl font-bold text-white">{pendingDeposits}</p>
-              </div>
-            </div>
-          )}
+          <div className="inline-flex items-center gap-2 bg-green-500/10 border border-green-500/30 px-4 py-2 rounded-full">
+            <Shield className="text-green-400" size={16} />
+            <span className="text-green-400 text-sm font-medium">30 Days Anti-Freezing Protection Guarantee</span>
+          </div>
         </motion.div>
 
-        {/* Exchange Calculator */}
+        {/* Current Rates */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="max-w-2xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-8 mb-12"
+          className="bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-8 max-w-4xl mx-auto"
         >
-          <h2 className="text-2xl font-bold text-white mb-6 text-center">Quick Calculator</h2>
-          
-          <div className="space-y-6">
-            <div>
-              <label className="block text-slate-300 mb-2 font-medium">Enter USDT Amount</label>
-              <input
-                type="number"
-                value={usdtAmount}
-                onChange={handleUSDTChange}
-                placeholder="Enter amount in USDT"
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-4 text-white text-lg focus:outline-none focus:border-blue-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-300 mb-2 font-medium">Payment Method</label>
-              <div className="grid grid-cols-3 gap-3">
-                {Object.keys(RATES).map((method) => (
-                  <button
-                    key={method}
-                    onClick={() => { setSelectedMethod(method); setInrAmount(calculateINR(usdtAmount)); }}
-                    className={`py-3 rounded-lg font-semibold transition-all ${
-                      selectedMethod === method
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
-                    }`}
-                  >
-                    {method}
-                    <div className="text-xs mt-1">₹{RATES[method]}</div>
-                  </button>
-                ))}
+          <h3 className="text-white font-semibold mb-4 text-center">Current Rates</h3>
+          <div className="grid grid-cols-3 gap-4">
+            {Object.entries(RATES).map(([method, rate]) => (
+              <div key={method} className="bg-slate-950 rounded-xl p-4 text-center border border-slate-800">
+                <p className="text-slate-400 text-sm mb-1">{method}</p>
+                <p className="text-2xl font-bold text-blue-400">₹{rate}</p>
               </div>
-            </div>
-
-            {usdtAmount && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="bg-green-500/10 border border-green-500/30 rounded-xl p-6 text-center"
-              >
-                <p className="text-slate-400 text-sm mb-2">You will receive</p>
-                <p className="text-4xl font-bold text-green-400">
-                  ₹{inrAmount.toLocaleString('en-IN')}
-                </p>
-                <p className="text-slate-500 text-sm mt-2">via {selectedMethod}</p>
-              </motion.div>
-            )}
-          </div>
-
-          <div className="mt-8 grid grid-cols-2 gap-4">
-            <button
-              onClick={() => navigate('/deposit')}
-              className="flex items-center justify-center gap-2 px-6 py-4 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-semibold transition-all hover:-translate-y-0.5"
-            >
-              Deposit USDT
-              <ArrowRight size={18} />
-            </button>
-            <button
-              onClick={() => navigate('/withdraw')}
-              className="flex items-center justify-center gap-2 px-6 py-4 bg-purple-500 hover:bg-purple-600 text-white rounded-lg font-semibold transition-all hover:-translate-y-0.5"
-            >
-              Withdraw INR
-              <ArrowRight size={18} />
-            </button>
+            ))}
           </div>
         </motion.div>
 
-        {/* Features */}
+        {/* Calculator Card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-12"
+          className="bg-slate-900 border border-slate-800 rounded-2xl p-8 mb-12 max-w-2xl mx-auto shadow-2xl"
         >
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center">
-            <Shield className="text-blue-500 mx-auto mb-4" size={48} />
-            <h3 className="text-xl font-bold text-white mb-2">Secure</h3>
-            <p className="text-slate-400">Bank-grade security for all transactions</p>
-          </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center">
-            <CheckCircle className="text-green-500 mx-auto mb-4" size={48} />
-            <h3 className="text-xl font-bold text-white mb-2">Fast</h3>
-            <p className="text-slate-400">Quick approval and instant transfers</p>
-          </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center">
-            <TrendingUp className="text-purple-500 mx-auto mb-4" size={48} />
-            <h3 className="text-xl font-bold text-white mb-2">Best Rates</h3>
-            <p className="text-slate-400">Competitive exchange rates daily</p>
+          <div className="space-y-6">
+            <div>
+              <label className="block text-slate-300 mb-3 font-medium">Enter USDT Amount</label>
+              <input
+                type="number"
+                value={usdtAmount}
+                onChange={handleUsdtChange}
+                placeholder="Enter USDT amount"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-6 py-4 text-white text-lg focus:outline-none focus:border-blue-500 transition-colors"
+                style={{ fontFamily: 'JetBrains Mono, monospace' }}
+              />
+            </div>
+
+            <div className="bg-blue-500/5 border border-blue-500/20 rounded-xl p-6">
+              <label className="block text-slate-400 mb-2 text-sm">You Will Receive</label>
+              <p className="text-4xl font-bold text-blue-400" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                ₹{inrAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              </p>
+            </div>
+
+            <button
+              onClick={handleSellNow}
+              className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white py-4 rounded-xl font-semibold text-lg flex items-center justify-center gap-2 transition-all hover:-translate-y-0.5 shadow-lg"
+            >
+              Sell Now
+              <ArrowRight size={20} />
+            </button>
           </div>
         </motion.div>
 
-        {/* Activity Stats - UI Demo */}
+        {/* Trust Stats */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="max-w-5xl mx-auto mb-12"
+          className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16 max-w-5xl mx-auto"
         >
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center">
-            <h3 className="text-2xl font-bold text-white mb-2">Platform Activity</h3>
-            <p className="text-4xl font-bold text-blue-500 mb-1">{totalTxCounter.toLocaleString()}+</p>
-            <p className="text-slate-400">Successful Transactions</p>
-          </div>
+          {[
+            { label: 'Transactions', value: `${txCount.toLocaleString('en-IN')}+` },
+            { label: 'Users', value: '1,200+' },
+            { label: 'UPI/IMPS Rate', value: `₹${RATES.UPI}` }
+          ].map((stat, idx) => (
+            <div key={idx} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center">
+              <h3 className="text-3xl font-bold text-white mb-2" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                {stat.value}
+              </h3>
+              <p className="text-slate-400">{stat.label}</p>
+            </div>
+          ))}
         </motion.div>
 
-        {/* Recent Withdrawals - UI Demo */}
+        {/* Recent Withdrawals - Auto Updating */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
-          className="max-w-5xl mx-auto"
+          className="max-w-6xl mx-auto"
         >
-          <h3 className="text-2xl font-bold text-white mb-6 text-center">Recent Withdrawals</h3>
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-            <div className="space-y-3">
-              {recentWithdrawals.map((withdrawal) => (
-                <div
-                  key={withdrawal.id}
-                  className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg p-4 hover:border-blue-500/50 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="bg-green-500/10 p-2 rounded-full">
-                      <CheckCircle className="text-green-500" size={16} />
-                    </div>
-                    <div>
-                      <p className="text-white font-medium">{withdrawal.name}</p>
-                      <p className="text-slate-500 text-sm">{withdrawal.method}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-green-400 font-semibold">₹{withdrawal.amount.toLocaleString('en-IN')}</p>
-                    <p className="text-slate-500 text-xs">{withdrawal.status}</p>
-                  </div>
-                </div>
-              ))}
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold text-white">Recent Withdrawals</h2>
+            <div className="flex items-center gap-2 text-green-400">
+              <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+              <span className="text-sm">Live transactions from our users</span>
             </div>
-            <p className="text-slate-500 text-xs text-center mt-4">
-              * Recent platform activity for demonstration
-            </p>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-slate-950 border-b border-slate-800">
+                  <tr>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-400">User</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-400">Amount</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-400">Method</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-slate-400">Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <AnimatePresence initial={false}>
+                    {displayedWithdrawals.map((withdrawal) => (
+                      <motion.tr
+                        key={withdrawal._uid}
+                        initial={{ opacity: 0, y: -20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        className="border-b border-slate-800 hover:bg-slate-800/30 transition-colors"
+                      >
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-sm font-semibold">
+                              {withdrawal.name.charAt(0)}
+                            </div>
+                            <span className="text-white font-medium">{withdrawal.name}</span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-green-400 font-semibold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                            ₹{withdrawal.amount.toLocaleString('en-IN')}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="px-3 py-1 bg-blue-500/10 border border-blue-500/30 text-blue-400 rounded-full text-sm">
+                            {withdrawal.method}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-2 text-slate-400 text-sm">
+                            <Clock size={14} />
+                            {withdrawal.timeAgo}
+                          </div>
+                        </td>
+                      </motion.tr>
+                    ))}
+                  </AnimatePresence>
+                </tbody>
+              </table>
+            </div>
           </div>
         </motion.div>
       </div>
