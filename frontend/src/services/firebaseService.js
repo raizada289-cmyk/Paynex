@@ -106,15 +106,23 @@ export const searchUsers = async (searchTerm) => {
 
 export const updateBalance = async (uid, amountUsdt, type = 'set', reason = '') => {
   try {
+    if (!uid || typeof uid !== 'string') return { success: false, error: 'Invalid user' };
+    const parsed = parseFloat(amountUsdt);
+    if (isNaN(parsed) || parsed < 0) return { success: false, error: 'Invalid amount' };
+    
     const userRef = doc(db, 'users', uid);
     // Round to 4 decimal places to avoid floating point issues
-    const rounded = parseFloat(parseFloat(amountUsdt).toFixed(4));
+    const rounded = parseFloat(parsed.toFixed(4));
     
     if (type === 'set') {
       await updateDoc(userRef, { balanceUsdt: rounded });
     } else if (type === 'increase') {
       await updateDoc(userRef, { balanceUsdt: increment(rounded) });
     } else if (type === 'decrease') {
+      // Verify balance before decreasing
+      const snap = await getDoc(userRef);
+      const currentBal = snap.data()?.balanceUsdt || 0;
+      if (currentBal < rounded) return { success: false, error: 'Cannot decrease below zero' };
       await updateDoc(userRef, { balanceUsdt: increment(-rounded) });
     }
     
@@ -159,10 +167,20 @@ export const getUserBalance = async (uid) => {
 
 export const createDeposit = async (uid, depositData) => {
   try {
+    // Input validation
+    if (!uid || typeof uid !== 'string') return { success: false, error: 'Invalid user' };
+    const amt = parseFloat(depositData.amountUsdt);
+    if (!amt || isNaN(amt) || amt <= 0) return { success: false, error: 'Invalid deposit amount' };
+    if (!depositData.txId || typeof depositData.txId !== 'string' || depositData.txId.trim().length === 0) {
+      return { success: false, error: 'Transaction ID is required' };
+    }
+
     const depositsRef = collection(db, 'deposits');
     const deposit = {
       uid,
       ...depositData,
+      amountUsdt: parseFloat(amt.toFixed(4)),
+      amountInr: parseFloat((amt * 106).toFixed(2)),
       status: 'pending',
       createdAt: serverTimestamp(),
       processedAt: null,
@@ -178,16 +196,22 @@ export const createDeposit = async (uid, depositData) => {
 
 export const createWithdrawal = async (uid, withdrawalData) => {
   try {
+    // Input validation
+    if (!uid || typeof uid !== 'string') return { success: false, error: 'Invalid user' };
+    const amtUsdt = parseFloat(withdrawalData.amountUsdt);
+    const amtInr = parseFloat(withdrawalData.amountInr);
+    if (!amtUsdt || isNaN(amtUsdt) || amtUsdt <= 0) return { success: false, error: 'Invalid withdrawal amount' };
+    if (!amtInr || isNaN(amtInr) || amtInr <= 0) return { success: false, error: 'Invalid INR amount' };
+
     // Check balance first (now in USDT)
     const balanceResult = await getUserBalance(uid);
     if (!balanceResult.success) {
       return { success: false, error: 'Failed to check balance' };
     }
     
-    // withdrawalData.amountUsdt is the USDT amount user wants to withdraw
-    const amountUsdt = withdrawalData.amountUsdt || withdrawalData.amount || 0;
+    const roundedUsdt = parseFloat(amtUsdt.toFixed(4));
     
-    if (balanceResult.balanceUsdt < amountUsdt) {
+    if (balanceResult.balanceUsdt < roundedUsdt) {
       return { 
         success: false, 
         error: `Insufficient balance. Maximum available: ${balanceResult.balanceUsdt.toFixed(2)} USDT` 
@@ -198,6 +222,8 @@ export const createWithdrawal = async (uid, withdrawalData) => {
     const withdrawal = {
       uid,
       ...withdrawalData,
+      amountUsdt: roundedUsdt,
+      amountInr: parseFloat(amtInr.toFixed(2)),
       status: 'pending',
       createdAt: serverTimestamp(),
       processedAt: null,
