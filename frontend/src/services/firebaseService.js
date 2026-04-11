@@ -214,9 +214,15 @@ export const createWithdrawal = async (uid, withdrawalData) => {
 export const getUserDeposits = async (uid) => {
   try {
     const depositsRef = collection(db, 'deposits');
-    const q = query(depositsRef, where('uid', '==', uid), orderBy('createdAt', 'desc'));
+    const q = query(depositsRef, where('uid', '==', uid));
     const snapshot = await getDocs(q);
-    const deposits = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const deposits = snapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() }))
+      .sort((a, b) => {
+        const ta = a.createdAt?.toMillis?.() || 0;
+        const tb = b.createdAt?.toMillis?.() || 0;
+        return tb - ta;
+      });
     return { success: true, deposits };
   } catch (error) {
     console.error('Get user deposits error:', error);
@@ -227,9 +233,15 @@ export const getUserDeposits = async (uid) => {
 export const getUserWithdrawals = async (uid) => {
   try {
     const withdrawalsRef = collection(db, 'withdrawals');
-    const q = query(withdrawalsRef, where('uid', '==', uid), orderBy('createdAt', 'desc'));
+    const q = query(withdrawalsRef, where('uid', '==', uid));
     const snapshot = await getDocs(q);
-    const withdrawals = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const withdrawals = snapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() }))
+      .sort((a, b) => {
+        const ta = a.createdAt?.toMillis?.() || 0;
+        const tb = b.createdAt?.toMillis?.() || 0;
+        return tb - ta;
+      });
     return { success: true, withdrawals };
   } catch (error) {
     console.error('Get user withdrawals error:', error);
@@ -242,12 +254,18 @@ export const getAllDeposits = async (statusFilter = null) => {
     const depositsRef = collection(db, 'deposits');
     let q;
     if (statusFilter) {
-      q = query(depositsRef, where('status', '==', statusFilter), orderBy('createdAt', 'desc'));
+      q = query(depositsRef, where('status', '==', statusFilter));
     } else {
-      q = query(depositsRef, orderBy('createdAt', 'desc'));
+      q = query(depositsRef);
     }
     const snapshot = await getDocs(q);
-    const deposits = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const deposits = snapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() }))
+      .sort((a, b) => {
+        const ta = a.createdAt?.toMillis?.() || 0;
+        const tb = b.createdAt?.toMillis?.() || 0;
+        return tb - ta;
+      });
     return { success: true, deposits };
   } catch (error) {
     console.error('Get all deposits error:', error);
@@ -260,12 +278,18 @@ export const getAllWithdrawals = async (statusFilter = null) => {
     const withdrawalsRef = collection(db, 'withdrawals');
     let q;
     if (statusFilter) {
-      q = query(withdrawalsRef, where('status', '==', statusFilter), orderBy('createdAt', 'desc'));
+      q = query(withdrawalsRef, where('status', '==', statusFilter));
     } else {
-      q = query(withdrawalsRef, orderBy('createdAt', 'desc'));
+      q = query(withdrawalsRef);
     }
     const snapshot = await getDocs(q);
-    const withdrawals = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const withdrawals = snapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() }))
+      .sort((a, b) => {
+        const ta = a.createdAt?.toMillis?.() || 0;
+        const tb = b.createdAt?.toMillis?.() || 0;
+        return tb - ta;
+      });
     return { success: true, withdrawals };
   } catch (error) {
     console.error('Get all withdrawals error:', error);
@@ -561,10 +585,16 @@ export const getUserActivity = async (uid) => {
 
 export const listenToUserDeposits = (uid, callback) => {
   const depositsRef = collection(db, 'deposits');
-  const q = query(depositsRef, where('uid', '==', uid), orderBy('createdAt', 'desc'));
+  const q = query(depositsRef, where('uid', '==', uid));
   
   return onSnapshot(q, (snapshot) => {
-    const deposits = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const deposits = snapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() }))
+      .sort((a, b) => {
+        const ta = a.createdAt?.toMillis?.() || 0;
+        const tb = b.createdAt?.toMillis?.() || 0;
+        return tb - ta;
+      });
     callback(deposits);
   }, (error) => {
     console.error('Deposits listener error:', error);
@@ -574,10 +604,16 @@ export const listenToUserDeposits = (uid, callback) => {
 
 export const listenToUserWithdrawals = (uid, callback) => {
   const withdrawalsRef = collection(db, 'withdrawals');
-  const q = query(withdrawalsRef, where('uid', '==', uid), orderBy('createdAt', 'desc'));
+  const q = query(withdrawalsRef, where('uid', '==', uid));
   
   return onSnapshot(q, (snapshot) => {
-    const withdrawals = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const withdrawals = snapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() }))
+      .sort((a, b) => {
+        const ta = a.createdAt?.toMillis?.() || 0;
+        const tb = b.createdAt?.toMillis?.() || 0;
+        return tb - ta;
+      });
     callback(withdrawals);
   }, (error) => {
     console.error('Withdrawals listener error:', error);
