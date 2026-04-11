@@ -35,11 +35,11 @@ const Login = () => {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
       
-      // Get or auto-create user data from Firestore (self-heal)
-      const result = await ensureUserProfile(firebaseUser);
+      // Fetch or auto-create Firestore profile (retries 3× with 500ms delay)
+      const result = await ensureUserProfile(firebaseUser, 3);
       
       if (!result.success) {
-        throw new Error('Failed to load user profile');
+        throw new Error('Unable to load profile. Please try again.');
       }
 
       const userData = result.data;
@@ -62,17 +62,16 @@ const Login = () => {
         return;
       }
 
-      // Update last login
-      await updateUserLastLogin(firebaseUser.uid);
+      // Update last login (fire-and-forget)
+      updateUserLastLogin(firebaseUser.uid);
 
-      // Create user object for local state
+      // Build local user state from Firestore data
       const user = {
-        email: firebaseUser.email,
-        userId: userData.userId,
         uid: firebaseUser.uid,
+        email: firebaseUser.email,
+        userId: userData.userId || '',
         name: userData.name || '',
-        balance: userData.balance || 0,
-        joinDate: userData.joinDate || firebaseUser.metadata.creationTime || new Date().toISOString(),
+        balanceUsdt: userData.balanceUsdt || 0,
         isAuthenticated: true
       };
       

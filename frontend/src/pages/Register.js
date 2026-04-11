@@ -55,27 +55,31 @@ const Register = () => {
     try {
       // Create Firebase Auth user
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      const user = userCredential.user;
+      const fbUser = userCredential.user;
 
       // Generate userId
       const userId = generateUserId();
-      const userData = {
-        email: user.email,
-        name: name.trim(),
-        userId,
-        uid: user.uid,
-        balance: 0,
-        joinDate: new Date().toISOString(),
-        isAuthenticated: true,
-        emailVerified: true
-      };
 
-      // Save user to Firestore
-      const result = await createUser(user.uid, userData);
+      // Save user to Firestore (only clean fields)
+      const result = await createUser(fbUser.uid, {
+        name: name.trim(),
+        email: fbUser.email,
+        userId
+      });
       
       if (!result.success) {
         throw new Error(result.error || 'Failed to create user profile');
       }
+
+      // Build local user state from what we know
+      const userData = {
+        uid: fbUser.uid,
+        email: fbUser.email,
+        name: name.trim(),
+        userId,
+        balanceUsdt: 0,
+        isAuthenticated: true
+      };
 
       // Login and navigate
       login(userData);

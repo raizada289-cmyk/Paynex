@@ -61,36 +61,51 @@ export const getUserData = async (uid) => {
   }
 };
 
-// Self-heal: ensure Firestore profile exists after login
-export const ensureUserProfile = async (firebaseUser) => {
-  try {
-    const userRef = doc(db, 'users', firebaseUser.uid);
-    const userSnap = await getDoc(userRef);
-    if (userSnap.exists()) {
-      return { success: true, data: userSnap.data(), created: false };
+// Self-heal: ensure Firestore profile exists after login (with retry)
+export const ensureUserProfile = async (firebaseUser, retries = 3) => {
+  const userRef = doc(db, 'users', firebaseUser.uid);
+
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const userSnap = await getDoc(userRef);
+      if (userSnap.exists()) {
+        return { success: true, data: userSnap.data(), created: false };
+      }
+    } catch (error) {
+      console.warn(`ensureUserProfile: read attempt ${attempt} failed:`, error.message);
     }
-    // Profile missing — auto-create from Firebase Auth data
-    const profile = {
-      uid: firebaseUser.uid,
-      name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || '',
-      email: firebaseUser.email || '',
-      userId: `PX${Math.floor(10000 + Math.random() * 90000)}`,
-      balanceUsdt: 0,
-      totalDepositsUsdt: 0,
-      totalWithdrawalsUsdt: 0,
-      isAdmin: false,
-      isActive: true,
-      isBanned: false,
-      withdrawalAccounts: [],
-      createdAt: serverTimestamp(),
-      lastLogin: serverTimestamp()
-    };
-    await setDoc(userRef, profile);
-    return { success: true, data: profile, created: true };
-  } catch (error) {
-    console.error('Ensure user profile error:', error);
-    return { success: false, error: error.message };
+
+    // Not found yet — wait before retry (profile may still be propagating)
+    if (attempt < retries) {
+      await new Promise(r => setTimeout(r, 500));
+      continue;
+    }
+
+    // All reads exhausted — auto-create the profile
+    try {
+      const profile = {
+        uid: firebaseUser.uid,
+        name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || '',
+        email: firebaseUser.email || '',
+        userId: `PX${Math.floor(10000 + Math.random() * 90000)}`,
+        balanceUsdt: 0,
+        totalDepositsUsdt: 0,
+        totalWithdrawalsUsdt: 0,
+        isAdmin: false,
+        isActive: true,
+        isBanned: false,
+        createdAt: serverTimestamp(),
+        lastLogin: serverTimestamp()
+      };
+      await setDoc(userRef, profile);
+      return { success: true, data: profile, created: true };
+    } catch (createErr) {
+      console.error('ensureUserProfile: auto-create failed:', createErr.message);
+      return { success: false, error: createErr.message };
+    }
   }
+
+  return { success: false, error: 'Unable to load profile after retries' };
 };
 
 // ============================================
