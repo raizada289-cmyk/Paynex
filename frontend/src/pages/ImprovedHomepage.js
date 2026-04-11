@@ -4,6 +4,7 @@ import { ArrowRight, Shield, CheckCircle, TrendingUp, Wallet } from 'lucide-reac
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../utils/AuthContext';
 import { getUserData, getUserDeposits, getUserWithdrawals } from '../services/firebaseService';
+import { generateRecentWithdrawals } from '../utils/mockData';
 
 const RATES = {
   UPI: 106,
@@ -24,6 +25,10 @@ const ImprovedHomepage = () => {
   const [totalWithdrawals, setTotalWithdrawals] = useState(0);
   const [pendingDeposits, setPendingDeposits] = useState(0);
   const [loading, setLoading] = useState(true);
+  
+  // UI Demo Data (for display only - not stored in Firebase)
+  const [recentWithdrawals] = useState(() => generateRecentWithdrawals().slice(0, 10));
+  const [totalTxCounter] = useState(() => 8000 + Math.floor(Math.random() * 2000)); // Display: 8000-10000
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -195,7 +200,7 @@ const ImprovedHomepage = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto"
+          className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-12"
         >
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center">
             <Shield className="text-blue-500 mx-auto mb-4" size={48} />
@@ -211,6 +216,57 @@ const ImprovedHomepage = () => {
             <TrendingUp className="text-purple-500 mx-auto mb-4" size={48} />
             <h3 className="text-xl font-bold text-white mb-2">Best Rates</h3>
             <p className="text-slate-400">Competitive exchange rates daily</p>
+          </div>
+        </motion.div>
+
+        {/* Activity Stats - UI Demo */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="max-w-5xl mx-auto mb-12"
+        >
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center">
+            <h3 className="text-2xl font-bold text-white mb-2">Platform Activity</h3>
+            <p className="text-4xl font-bold text-blue-500 mb-1">{totalTxCounter.toLocaleString()}+</p>
+            <p className="text-slate-400">Successful Transactions</p>
+          </div>
+        </motion.div>
+
+        {/* Recent Withdrawals - UI Demo */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="max-w-5xl mx-auto"
+        >
+          <h3 className="text-2xl font-bold text-white mb-6 text-center">Recent Withdrawals</h3>
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+            <div className="space-y-3">
+              {recentWithdrawals.map((withdrawal) => (
+                <div
+                  key={withdrawal.id}
+                  className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg p-4 hover:border-blue-500/50 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="bg-green-500/10 p-2 rounded-full">
+                      <CheckCircle className="text-green-500" size={16} />
+                    </div>
+                    <div>
+                      <p className="text-white font-medium">{withdrawal.name}</p>
+                      <p className="text-slate-500 text-sm">{withdrawal.method}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-green-400 font-semibold">₹{withdrawal.amount.toLocaleString('en-IN')}</p>
+                    <p className="text-slate-500 text-xs">{withdrawal.status}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="text-slate-500 text-xs text-center mt-4">
+              * Recent platform activity for demonstration
+            </p>
           </div>
         </motion.div>
       </div>

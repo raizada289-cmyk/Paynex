@@ -23,11 +23,18 @@ const Profile = () => {
   const [transactionType, setTransactionType] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  // Referral stats (UI only - static display)
+  const referralStats = { totalReferrals: 0, totalRewards: 0 };
+  const referralCode = user?.userId || 'PAYNEX001';
+  const referralLink = `${window.location.origin}/register?ref=${referralCode}`;
+
   const [accounts, setAccounts] = useState([]);
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [accountType, setAccountType] = useState('upi');
   const [formData, setFormData] = useState({ name: '', bankName: '', accountNumber: '', ifsc: '', upiId: '' });
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [copiedModalLink, setCopiedModalLink] = useState(false);
 
   const refreshData = async () => {
     if (!user?.uid) return;
