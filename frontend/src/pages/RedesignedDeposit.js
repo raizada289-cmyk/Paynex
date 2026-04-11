@@ -4,9 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Copy, CheckCircle, Upload, AlertTriangle, ArrowRight, Shield, Loader2, Clock, RefreshCw } from 'lucide-react';
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
-import { db, storage } from '../lib/firebase';
-import { collection, addDoc, Timestamp } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { submitDeposit } from '../services/depositService';
 
 const NETWORKS = [
   {
@@ -204,20 +202,17 @@ const RedesignedDeposit = () => {
       return;
     }
 
-    // Set loading state FIRST
+    // Set loading state
     setSubmitting(true);
     setUploadProgress(0);
     setShowTimeout(false);
 
     // Get user info
     const currentUser = firebaseUser || user;
-    const userId = currentUser.uid || user.userId || user.email;
-    const userEmail = currentUser.email || user.email || '';
+    const userId = currentUser.uid || user.uid;
 
     // Use compressed file if available, otherwise original
     const fileToUpload = compressedFile || screenshotFile;
-    const timestamp = Date.now();
-    const filePath = `deposits/${userId}/${timestamp}`;
 
     console.log('=== DEPOSIT START ===');
     console.log('User:', userId);
@@ -229,39 +224,27 @@ const RedesignedDeposit = () => {
     }, 5000);
 
     try {
-      // STEP 1: Upload file
-      console.log('Step 1: Uploading file...');
-      setUploadProgress(10);
+      setUploadProgress(25);
       
-      const storageRef = ref(storage, filePath);
-      const uploadResult = await uploadBytes(storageRef, fileToUpload);
-      
-      console.log('Upload done:', uploadResult.metadata.fullPath);
-      setUploadProgress(50);
-
-      // STEP 2: Get download URL
-      console.log('Step 2: Getting download URL...');
-      const screenshotURL = await getDownloadURL(storageRef);
-      
-      console.log('URL received:', screenshotURL.substring(0, 50) + '...');
-      setUploadProgress(75);
-
-      // STEP 3: Save to Firestore
-      console.log('Step 3: Saving to Firestore...');
-      const docRef = await addDoc(collection(db, 'transactions'), {
-        userId,
-        email: userEmail,
-        type: 'deposit',
+      // Submit deposit using service
+      const depositData = {
         amount: parsedAmount,
         txId: txid.trim(),
         network: selectedNetwork.id,
-        screenshotURL,
-        status: 'pending',
-        timestamp: Timestamp.now()
-      });
-
-      console.log('Saved successfully! Doc ID:', docRef.id);
+        networkName: selectedNetwork.name,
+        chain: selectedNetwork.chain
+      };
+      
+      setUploadProgress(50);
+      const result = await submitDeposit(userId, depositData, fileToUpload);
+      
       setUploadProgress(100);
+
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to submit deposit');
+      }
+
+      console.log('Deposit submitted successfully! ID:', result.id);
 
       // SUCCESS
       clearTimeout(timeoutId);

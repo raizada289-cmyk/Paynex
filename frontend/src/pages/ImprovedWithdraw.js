@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle, Info, Shield, Loader2 } from 'lucide-react';
+import { CheckCircle, Info, Shield, Loader2, AlertCircle } from 'lucide-react';
 import { getAccounts } from '../utils/storage';
 import { useToast } from '../components/ToastProvider';
 import { useAuth } from '../utils/AuthContext';
-import { db } from '../lib/firebase';
-import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
+import { submitWithdrawal, checkBalance } from '../services/withdrawalService';
 
 const ImprovedWithdraw = () => {
   const navigate = useNavigate();
@@ -31,9 +30,9 @@ const ImprovedWithdraw = () => {
         return;
       }
       try {
-        const userDoc = await getDoc(doc(db, 'users', user.uid));
-        if (userDoc.exists()) {
-          setBalance(userDoc.data().balance || 0);
+        const result = await checkBalance(user.uid);
+        if (result.success) {
+          setBalance(result.balance || 0);
         }
       } catch (error) {
         console.error('Error fetching balance:', error);
@@ -58,13 +57,14 @@ const ImprovedWithdraw = () => {
     e.preventDefault();
     const amount = parseFloat(withdrawalData.amount);
 
-    if (amount > balance) {
-      toast.error('Insufficient balance!');
+    if (amount <= 0 || isNaN(amount)) {
+      toast.error('Please enter a valid amount!');
       return;
     }
 
-    if (amount <= 0) {
-      toast.error('Please enter a valid amount!');
+    // Check balance with detailed error message
+    if (amount > balance) {
+      toast.error(`Insufficient balance. Maximum available: ₹${balance}`);
       return;
     }
 
@@ -91,18 +91,15 @@ const ImprovedWithdraw = () => {
         )
       };
 
-      // Save to Firestore
-      await addDoc(collection(db, 'transactions'), {
-        userId: user.userId,
-        uid: user.uid || null,
-        email: user.email,
-        type: 'withdrawal',
+      // Submit withdrawal using service
+      const result = await submitWithdrawal(user.uid, {
         amount: amount,
-        withdrawalDetails: withdrawalDetails,
-        status: 'pending',
-        timestamp: serverTimestamp(),
-        createdAt: new Date().toISOString()
+        withdrawalDetails: withdrawalDetails
       });
+
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to submit withdrawal');
+      }
 
       toast.success('Withdrawal request submitted successfully!');
       setShowSuccess(true);
@@ -111,7 +108,7 @@ const ImprovedWithdraw = () => {
       }, 3000);
     } catch (error) {
       console.error('Error submitting withdrawal:', error);
-      toast.error('Failed to submit withdrawal. Please try again.');
+      toast.error(error.message || 'Failed to submit withdrawal. Please try again.');
     } finally {
       setSubmitting(false);
     }
