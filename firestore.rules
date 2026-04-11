@@ -1,21 +1,13 @@
 // ============================================================
 // PAYNEX FIRESTORE SECURITY RULES
 // ============================================================
-// Deploy these rules in Firebase Console:
-// Firestore → Rules → Paste content → Publish
-//
-// These rules ensure:
-// 1. Users can only read their own data
-// 2. Users cannot modify balance directly
-// 3. Only admin can approve/reject transactions
-// 4. Prevent unauthorized writes to sensitive collections
+// Deploy in Firebase Console: Firestore → Rules → Paste → Publish
 // ============================================================
 
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ─── Helper Functions ────────────────────────────────
     function isSignedIn() {
       return request.auth != null;
     }
@@ -30,80 +22,61 @@ service cloud.firestore {
 
     // ─── Users Collection ────────────────────────────────
     match /users/{userId} {
-      // Users can read their own profile
       allow read: if isOwner(userId) || isAdmin();
 
-      // Users can create their own profile on registration
-      // but CANNOT set balance fields
+      // Users can create their own profile (registration)
       allow create: if isOwner(userId)
         && request.resource.data.balanceUsdt == 0
-        && request.resource.data.totalDepositsUsdt == 0
-        && request.resource.data.totalWithdrawalsUsdt == 0;
+        && request.resource.data.isAdmin == false;
 
-      // Users can update only non-sensitive fields (lastLogin, name, etc.)
-      // Users CANNOT modify balance, status, or totals
+      // Users can update ONLY safe fields: lastLogin, withdrawalAccounts, name
       allow update: if isOwner(userId)
         && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['balanceUsdt', 'totalDepositsUsdt', 'totalWithdrawalsUsdt', 
-                     'isActive', 'isBanned']);
+            .hasAny(['balanceUsdt', 'totalDepositsUsdt', 'totalWithdrawalsUsdt',
+                     'isActive', 'isBanned', 'isAdmin']);
 
-      // Admin can read and update any user
-      allow read, update: if isAdmin();
+      // Admin can update anything
+      allow update: if isAdmin();
 
-      // Nobody can delete users
       allow delete: if false;
     }
 
     // ─── Deposits Collection ─────────────────────────────
     match /deposits/{depositId} {
-      // Users can read their own deposits
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-
-      // Admin can read all deposits
       allow read: if isAdmin();
 
-      // Users can create deposits (only pending status, own uid)
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
+        && request.resource.data.amountUsdt is number
         && request.resource.data.amountUsdt > 0;
 
-      // Only admin can update deposits (approve/reject)
       allow update: if isAdmin();
-
-      // Nobody can delete deposits
       allow delete: if false;
     }
 
     // ─── Withdrawals Collection ──────────────────────────
     match /withdrawals/{withdrawalId} {
-      // Users can read their own withdrawals
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-
-      // Admin can read all withdrawals
       allow read: if isAdmin();
 
-      // Users can create withdrawals (only pending status, own uid)
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
-        && request.resource.data.amountUsdt > 0
-        && request.resource.data.amountInr > 0;
+        && request.resource.data.amountUsdt is number
+        && request.resource.data.amountUsdt > 0;
 
-      // Only admin can update withdrawals (approve/reject)
       allow update: if isAdmin();
-
-      // Nobody can delete withdrawals
       allow delete: if false;
     }
 
-    // ─── Admin Logs Collection ───────────────────────────
+    // ─── Admin Logs ──────────────────────────────────────
     match /admin_logs/{logId} {
-      // Only admin can read and write admin logs
       allow read, write: if isAdmin();
     }
 
-    // ─── Default: Deny Everything Else ───────────────────
+    // ─── Deny everything else ────────────────────────────
     match /{document=**} {
       allow read, write: if false;
     }

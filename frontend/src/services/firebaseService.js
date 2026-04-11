@@ -26,12 +26,17 @@ export const createUser = async (uid, userData) => {
   try {
     const userRef = doc(db, 'users', uid);
     await setDoc(userRef, {
-      ...userData,
+      uid: uid,
+      name: userData.name || '',
+      email: userData.email || '',
+      userId: userData.userId || '',
       balanceUsdt: 0,
       totalDepositsUsdt: 0,
       totalWithdrawalsUsdt: 0,
+      isAdmin: false,
       isActive: true,
       isBanned: false,
+      withdrawalAccounts: [],
       createdAt: serverTimestamp(),
       lastLogin: serverTimestamp()
     });
@@ -52,6 +57,89 @@ export const getUserData = async (uid) => {
     return { success: false, error: 'User not found' };
   } catch (error) {
     console.error('Get user error:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+// Self-heal: ensure Firestore profile exists after login
+export const ensureUserProfile = async (firebaseUser) => {
+  try {
+    const userRef = doc(db, 'users', firebaseUser.uid);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists()) {
+      return { success: true, data: userSnap.data(), created: false };
+    }
+    // Profile missing — auto-create from Firebase Auth data
+    const profile = {
+      uid: firebaseUser.uid,
+      name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || '',
+      email: firebaseUser.email || '',
+      userId: `PX${Math.floor(10000 + Math.random() * 90000)}`,
+      balanceUsdt: 0,
+      totalDepositsUsdt: 0,
+      totalWithdrawalsUsdt: 0,
+      isAdmin: false,
+      isActive: true,
+      isBanned: false,
+      withdrawalAccounts: [],
+      createdAt: serverTimestamp(),
+      lastLogin: serverTimestamp()
+    };
+    await setDoc(userRef, profile);
+    return { success: true, data: profile, created: true };
+  } catch (error) {
+    console.error('Ensure user profile error:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+// ============================================
+// WITHDRAWAL ACCOUNTS (Firestore per-user)
+// ============================================
+
+export const getUserAccounts = async (uid) => {
+  try {
+    const result = await getUserData(uid);
+    if (result.success) {
+      return { success: true, accounts: result.data.withdrawalAccounts || [] };
+    }
+    return { success: true, accounts: [] };
+  } catch (error) {
+    console.error('Get accounts error:', error);
+    return { success: true, accounts: [] };
+  }
+};
+
+export const addUserAccount = async (uid, account) => {
+  try {
+    const userRef = doc(db, 'users', uid);
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) return { success: false, error: 'User not found' };
+    const existing = snap.data().withdrawalAccounts || [];
+    const newAccount = {
+      ...account,
+      id: Date.now().toString(),
+      createdAt: new Date().toISOString()
+    };
+    await updateDoc(userRef, { withdrawalAccounts: [...existing, newAccount] });
+    return { success: true, account: newAccount, accounts: [...existing, newAccount] };
+  } catch (error) {
+    console.error('Add account error:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const deleteUserAccount = async (uid, accountId) => {
+  try {
+    const userRef = doc(db, 'users', uid);
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) return { success: false, error: 'User not found' };
+    const existing = snap.data().withdrawalAccounts || [];
+    const updated = existing.filter(a => a.id !== accountId);
+    await updateDoc(userRef, { withdrawalAccounts: updated });
+    return { success: true, accounts: updated };
+  } catch (error) {
+    console.error('Delete account error:', error);
     return { success: false, error: error.message };
   }
 };

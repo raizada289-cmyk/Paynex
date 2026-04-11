@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { getUser as getStoredUser, saveUser as storeUser, clearUser as clearStoredUser } from '../utils/storage';
+import { getUser as getStoredUser, saveUser as storeUser, clearUser as clearStoredUser, clearAllData } from '../utils/storage';
 import { auth } from '../lib/firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { getUserData } from '../services/firebaseService';
+import { ensureUserProfile } from '../services/firebaseService';
 
 const AuthContext = createContext(null);
 
@@ -11,15 +11,15 @@ export const AuthProvider = ({ children }) => {
   const [firebaseUser, setFirebaseUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Sync with Firebase Auth state and Firestore
+  // Sync with Firebase Auth state — self-heal missing Firestore profiles
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
       
       if (fbUser) {
-        // User is signed in, fetch latest data from Firestore
         try {
-          const result = await getUserData(fbUser.uid);
+          // ensureUserProfile: fetches or auto-creates Firestore doc
+          const result = await ensureUserProfile(fbUser);
           if (result.success) {
             const userData = {
               ...result.data,
@@ -33,7 +33,6 @@ export const AuthProvider = ({ children }) => {
           console.error('Error fetching user data:', error);
         }
       } else {
-        // User signed out
         clearStoredUser();
         setUser(null);
       }
@@ -44,12 +43,12 @@ export const AuthProvider = ({ children }) => {
     return () => unsubscribe();
   }, []);
 
-  // Sync user state with localStorage on visibility change
+  // Sync user state on visibility change
   useEffect(() => {
     const syncUser = async () => {
       if (document.visibilityState === 'visible' && firebaseUser) {
         try {
-          const result = await getUserData(firebaseUser.uid);
+          const result = await ensureUserProfile(firebaseUser);
           if (result.success) {
             const userData = {
               ...result.data,
@@ -85,7 +84,8 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       console.error('Firebase sign out error:', err);
     }
-    clearStoredUser();
+    // Clear ALL local data on logout — prevents data leaks
+    clearAllData();
     setUser(null);
   }, []);
 
@@ -100,7 +100,7 @@ export const AuthProvider = ({ children }) => {
   const refreshUser = useCallback(async () => {
     if (firebaseUser) {
       try {
-        const result = await getUserData(firebaseUser.uid);
+        const result = await ensureUserProfile(firebaseUser);
         if (result.success) {
           const userData = {
             ...result.data,

@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle, Info, Shield, Loader2, AlertCircle } from 'lucide-react';
-import { getAccounts } from '../utils/storage';
 import { useToast } from '../components/ToastProvider';
 import { useAuth } from '../utils/AuthContext';
 import { submitWithdrawal, checkBalance } from '../services/withdrawalService';
+import { getUserAccounts } from '../services/firebaseService';
 
 const ImprovedWithdraw = () => {
   const navigate = useNavigate();
@@ -44,8 +44,11 @@ const ImprovedWithdraw = () => {
   }, [user]);
 
   useEffect(() => {
-    setAccounts(getAccounts());
-  }, []);
+    if (!user?.uid) return;
+    getUserAccounts(user.uid).then(result => {
+      if (result.success) setAccounts(result.accounts);
+    });
+  }, [user]);
 
   if (!user) return null;
 

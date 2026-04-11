@@ -5,7 +5,7 @@ import { Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../utils/AuthContext';
 import { auth } from '../lib/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { getUserData, updateUserLastLogin } from '../services/firebaseService';
+import { ensureUserProfile, updateUserLastLogin } from '../services/firebaseService';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -35,8 +35,8 @@ const Login = () => {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
       
-      // Get user data from Firestore
-      const result = await getUserData(firebaseUser.uid);
+      // Get or auto-create user data from Firestore (self-heal)
+      const result = await ensureUserProfile(firebaseUser);
       
       if (!result.success) {
         throw new Error('Failed to load user profile');

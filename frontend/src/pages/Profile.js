@@ -2,8 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { User, Mail, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Trash2, Plus, Camera, Link2, Users, X, Send, MessageCircle } from 'lucide-react';
-import { getAccounts, addAccount, deleteAccount } from '../utils/storage';
-import { listenToUserDeposits, listenToUserWithdrawals, listenToUserBalance } from '../services/firebaseService';
+import { listenToUserDeposits, listenToUserWithdrawals, listenToUserBalance, getUserAccounts, addUserAccount, deleteUserAccount } from '../services/firebaseService';
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import TransactionModal from '../components/TransactionModal';
@@ -37,8 +36,7 @@ const Profile = () => {
   const [copiedModalLink, setCopiedModalLink] = useState(false);
 
   const refreshData = () => {
-    if (!user?.uid) return;
-    setAccounts(getAccounts());
+    // Accounts are loaded in the useEffect below from Firestore
   };
 
   // Real-time listeners for deposits, withdrawals, and balance
@@ -62,8 +60,11 @@ const Profile = () => {
       setLoading(false);
     });
     
-    // Load accounts from localStorage
-    setAccounts(getAccounts());
+    // Load accounts from Firestore
+    getUserAccounts(user.uid).then(result => {
+      if (result.success) setAccounts(result.accounts);
+    });
+    
     setLoading(false);
     
     // Cleanup listeners on unmount
@@ -127,20 +128,30 @@ const Profile = () => {
     return map[status] || 'text-slate-400 bg-slate-500/20';
   };
 
-  const handleAddAccount = (e) => {
+  const handleAddAccount = async (e) => {
     e.preventDefault();
-    addAccount({ type: accountType, ...formData });
-    setAccounts(getAccounts());
-    setShowAddAccount(false);
-    setFormData({ name: '', bankName: '', accountNumber: '', ifsc: '', upiId: '' });
-    toast.success('Account added!');
+    if (!user?.uid) return;
+    const result = await addUserAccount(user.uid, { type: accountType, ...formData });
+    if (result.success) {
+      setAccounts(result.accounts);
+      setShowAddAccount(false);
+      setFormData({ name: '', bankName: '', accountNumber: '', ifsc: '', upiId: '' });
+      toast.success('Account added!');
+    } else {
+      toast.error(result.error || 'Failed to add account');
+    }
   };
 
-  const handleDeleteAccount = () => {
-    if (!deleteTarget) return;
-    setAccounts(deleteAccount(deleteTarget));
-    setDeleteTarget(null);
-    toast.success('Account deleted');
+  const handleDeleteAccount = async () => {
+    if (!deleteTarget || !user?.uid) return;
+    const result = await deleteUserAccount(user.uid, deleteTarget);
+    if (result.success) {
+      setAccounts(result.accounts);
+      setDeleteTarget(null);
+      toast.success('Account deleted');
+    } else {
+      toast.error(result.error || 'Failed to delete account');
+    }
   };
 
   return (

@@ -16,22 +16,22 @@
 - [x] Real-time listeners (onSnapshot)
 - [x] Input validation on all write operations
 - [x] Negative balance prevention
-- [x] Firestore security rules created
-- [x] Stability tested: 17/17 edge cases pass
-- [x] E2E tested: 14/14 flow steps pass
+- [x] Firestore security rules
+- [x] Login self-heal (auto-creates missing Firestore profile)
+- [x] Withdrawal accounts in Firestore (per-user, no localStorage)
+- [x] Logout clears all local data (no data leak)
+- [x] All config in .env (no hardcoded secrets)
 
 ## Firestore Security Rules
-File: /app/firestore.rules (deploy in Firebase Console)
+- File: /app/firestore.rules
+- Users read/write own data only
+- Users cannot modify balance/admin fields
+- Only admin can approve/reject transactions
+- Only admin can access admin_logs
 
 ## Test Scripts
-- /app/tests/e2e_flow_test.js - Full deposit/approval/withdrawal flow
-- /app/tests/stability_test.js - 17 edge case tests
+- /app/tests/e2e_flow_test.js (requires admin auth for approval steps)
+- /app/tests/stability_test.js (requires admin auth for approval steps)
 
 ## Admin: raizada289@gmail.com
 ## Rate: 106 INR = 1 USDT
-
-## Backlog
-- P0: Deploy firestore.rules to Firebase Console
-- P0: Firebase Admin SDK for password reset
-- P1: Email notifications on status change
-- P2: Export reports
