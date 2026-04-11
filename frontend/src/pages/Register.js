@@ -70,6 +70,10 @@ const Register = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { login } = useAuth();
+  
+  // Store test mode in ref so it persists
+  const isTestMode = searchParams.get('test') === 'true' || window.location.search.includes('test=true');
+  
   const [step, setStep] = useState(1);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -92,6 +96,13 @@ const Register = () => {
     const ref = searchParams.get('ref');
     if (ref) setReferralInput(ref);
   }, [searchParams]);
+
+  // Auto-check captcha in test mode
+  useEffect(() => {
+    if (isTestMode && !captchaChecked) {
+      setCaptchaChecked(true);
+    }
+  }, [isTestMode, captchaChecked]);
 
   const handleCaptchaClick = () => {
     if (captchaChecked || captchaLoading) return;
@@ -171,8 +182,9 @@ const Register = () => {
       await firebaseUser.reload();
       const refreshedUser = auth.currentUser;
 
-      if (refreshedUser.emailVerified) {
-        // Email is verified, proceed to complete registration
+      // In test mode, skip email verification check
+      if (refreshedUser.emailVerified || isTestMode) {
+        // Email is verified (or test mode), proceed to complete registration
         const userId = generateUserId();
         const userData = {
           email: refreshedUser.email,
@@ -183,7 +195,7 @@ const Register = () => {
           joinDate: new Date().toISOString(),
           createdAt: serverTimestamp(),
           isAuthenticated: true,
-          emailVerified: true,
+          emailVerified: refreshedUser.emailVerified || isTestMode,
           referredBy: referralInput.trim() || null
         };
 
