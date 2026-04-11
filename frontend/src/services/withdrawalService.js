@@ -3,17 +3,19 @@ import { createWithdrawal, getUserWithdrawals, getUserBalance } from './firebase
 
 export const submitWithdrawal = async (uid, withdrawalData) => {
   try {
-    // Check balance first
+    // Check balance first (now in USDT)
     const balanceResult = await getUserBalance(uid);
     
     if (!balanceResult.success) {
       return { success: false, error: 'Failed to verify balance' };
     }
     
-    if (balanceResult.balance < withdrawalData.amount) {
+    const amountUsdt = withdrawalData.amountUsdt || withdrawalData.amount || 0;
+    
+    if (balanceResult.balanceUsdt < amountUsdt) {
       return { 
         success: false, 
-        error: `Insufficient balance. Maximum available: ₹${balanceResult.balance}` 
+        error: `Insufficient balance. Maximum available: ${balanceResult.balanceUsdt.toFixed(2)} USDT` 
       };
     }
     

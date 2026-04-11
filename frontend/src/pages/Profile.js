@@ -42,10 +42,10 @@ const Profile = () => {
     
     setLoading(true);
     try {
-      // Fetch user data for balance
+      // Fetch user data for balance (now in USDT)
       const userData = await getUserData(user.uid);
       if (userData.success) {
-        setBalance(userData.data.balance || 0);
+        setBalance(userData.data.balanceUsdt || 0); // Store USDT balance
       }
 
       // Fetch deposits
@@ -193,10 +193,10 @@ const Profile = () => {
             <div className="bg-gradient-to-br from-blue-600 to-blue-800 border border-blue-500/50 rounded-2xl p-6 flex flex-col justify-center" data-testid="balance-rewards-card">
               <p className="text-blue-200 text-sm mb-2">Total Balance</p>
               <p className="text-4xl font-bold text-white mb-1" style={{ fontFamily: 'JetBrains Mono, monospace' }} data-testid="profile-balance">
-                ₹{balance.toLocaleString('en-IN')}
+                {balance.toFixed(2)} USDT
               </p>
               <p className="text-blue-200 text-sm mb-4" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-                ≈ {formatUsdt(inrToUsdt(balance))}
+                ≈ ₹{(balance * 106).toLocaleString('en-IN')}
               </p>
               <div className="border-t border-blue-400/30 pt-3">
                 <p className="text-blue-200 text-xs mb-1">Referral Rewards</p>

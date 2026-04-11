@@ -26,7 +26,8 @@ export const createUser = async (uid, userData) => {
     const userRef = doc(db, 'users', uid);
     await setDoc(userRef, {
       ...userData,
-      balance: 0,
+      balance: 0, // Legacy field for backward compatibility
+      balanceUsdt: 0, // Primary balance in USDT
       totalDeposits: 0,
       totalWithdrawals: 0,
       isActive: true,
@@ -107,21 +108,32 @@ export const updateBalance = async (uid, amount, type = 'set', reason = '') => {
   try {
     const userRef = doc(db, 'users', uid);
     
+    // Amount is now in USDT
     if (type === 'set') {
-      // Direct set
-      await updateDoc(userRef, { balance: amount });
+      // Direct set in USDT
+      await updateDoc(userRef, { 
+        balanceUsdt: amount,
+        balance: amount * 106 // Legacy INR field for backward compatibility
+      });
     } else if (type === 'increase') {
-      // Atomic increment
-      await updateDoc(userRef, { balance: increment(amount) });
+      // Atomic increment in USDT
+      await updateDoc(userRef, { 
+        balanceUsdt: increment(amount),
+        balance: increment(amount * 106)
+      });
     } else if (type === 'decrease') {
-      // Atomic decrement
-      await updateDoc(userRef, { balance: increment(-amount) });
+      // Atomic decrement in USDT
+      await updateDoc(userRef, { 
+        balanceUsdt: increment(-amount),
+        balance: increment(-amount * 106)
+      });
     }
     
     // Log balance change
     await logAdminAction('balance_update', {
       targetUid: uid,
-      amount,
+      amountUsdt: amount,
+      amountInr: amount * 106,
       type,
       reason,
       timestamp: new Date().toISOString()
@@ -138,7 +150,13 @@ export const getUserBalance = async (uid) => {
   try {
     const result = await getUserData(uid);
     if (result.success) {
-      return { success: true, balance: result.data.balance || 0 };
+      // Return USDT balance as primary
+      return { 
+        success: true, 
+        balance: result.data.balanceUsdt || 0,
+        balanceUsdt: result.data.balanceUsdt || 0,
+        balanceInr: result.data.balance || 0
+      };
     }
     return { success: false, error: 'User not found' };
   } catch (error) {
@@ -172,16 +190,19 @@ export const createDeposit = async (uid, depositData) => {
 
 export const createWithdrawal = async (uid, withdrawalData) => {
   try {
-    // Check balance first
+    // Check balance first (now in USDT)
     const balanceResult = await getUserBalance(uid);
     if (!balanceResult.success) {
       return { success: false, error: 'Failed to check balance' };
     }
     
-    if (balanceResult.balance < withdrawalData.amount) {
+    // withdrawalData.amountUsdt is the USDT amount user wants to withdraw
+    const amountUsdt = withdrawalData.amountUsdt || withdrawalData.amount || 0;
+    
+    if (balanceResult.balanceUsdt < amountUsdt) {
       return { 
         success: false, 
-        error: `Insufficient balance. Maximum available: ₹${balanceResult.balance}` 
+        error: `Insufficient balance. Maximum available: ${balanceResult.balanceUsdt.toFixed(2)} USDT` 
       };
     }
     
@@ -300,10 +321,14 @@ export const approveDeposit = async (depositId, adminUid) => {
         processedBy: adminUid
       });
       
-      // Increase user balance
+      // Increase user balance in USDT
+      const amountUsdt = depositData.amountUsdt || depositData.amount / 106; // Fallback for old deposits
+      const amountInr = depositData.amountInr || depositData.amount; // Fallback for old deposits
+      
       transaction.update(userRef, {
-        balance: increment(depositData.amount),
-        totalDeposits: increment(depositData.amount)
+        balanceUsdt: increment(amountUsdt),
+        balance: increment(amountInr), // Legacy field
+        totalDeposits: increment(amountInr)
       });
     });
     
@@ -311,7 +336,8 @@ export const approveDeposit = async (depositId, adminUid) => {
     await logAdminAction('approve_deposit', {
       depositId,
       uid: depositData.uid,
-      amount: depositData.amount,
+      amountUsdt: depositData.amountUsdt || depositData.amount / 106,
+      amountInr: depositData.amountInr || depositData.amount,
       adminUid
     });
     
@@ -388,8 +414,12 @@ export const approveWithdrawal = async (withdrawalId, adminUid) => {
       
       const userData = userSnap.data();
       
-      // Check if user has sufficient balance
-      if (userData.balance < withdrawalData.amount) {
+      // Check balance in USDT
+      const amountUsdt = withdrawalData.amountUsdt || withdrawalData.amount / 106; // Fallback for old withdrawals
+      const amountInr = withdrawalData.amountInr || withdrawalData.amount; // Fallback for old withdrawals
+      const userBalanceUsdt = userData.balanceUsdt || 0;
+      
+      if (userBalanceUsdt < amountUsdt) {
         throw new Error('Insufficient balance');
       }
       
@@ -400,10 +430,11 @@ export const approveWithdrawal = async (withdrawalId, adminUid) => {
         processedBy: adminUid
       });
       
-      // Decrease user balance
+      // Decrease user balance in USDT
       transaction.update(userRef, {
-        balance: increment(-withdrawalData.amount),
-        totalWithdrawals: increment(withdrawalData.amount)
+        balanceUsdt: increment(-amountUsdt),
+        balance: increment(-amountInr), // Legacy field
+        totalWithdrawals: increment(amountInr)
       });
     });
     
@@ -411,7 +442,8 @@ export const approveWithdrawal = async (withdrawalId, adminUid) => {
     await logAdminAction('approve_withdrawal', {
       withdrawalId,
       uid: withdrawalData.uid,
-      amount: withdrawalData.amount,
+      amountUsdt: withdrawalData.amountUsdt || withdrawalData.amount / 106,
+      amountInr: withdrawalData.amountInr || withdrawalData.amount,
       adminUid
     });
     
