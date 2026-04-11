@@ -13,7 +13,8 @@ import {
   increment,
   serverTimestamp,
   runTransaction,
-  addDoc
+  addDoc,
+  onSnapshot
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
@@ -26,10 +27,9 @@ export const createUser = async (uid, userData) => {
     const userRef = doc(db, 'users', uid);
     await setDoc(userRef, {
       ...userData,
-      balance: 0, // Legacy field for backward compatibility
-      balanceUsdt: 0, // Primary balance in USDT
-      totalDeposits: 0,
-      totalWithdrawals: 0,
+      balanceUsdt: 0,
+      totalDepositsUsdt: 0,
+      totalWithdrawalsUsdt: 0,
       isActive: true,
       isBanned: false,
       createdAt: serverTimestamp(),
@@ -104,36 +104,24 @@ export const searchUsers = async (searchTerm) => {
 // BALANCE OPERATIONS (ATOMIC)
 // ============================================
 
-export const updateBalance = async (uid, amount, type = 'set', reason = '') => {
+export const updateBalance = async (uid, amountUsdt, type = 'set', reason = '') => {
   try {
     const userRef = doc(db, 'users', uid);
+    // Round to 4 decimal places to avoid floating point issues
+    const rounded = parseFloat(parseFloat(amountUsdt).toFixed(4));
     
-    // Amount is now in USDT
     if (type === 'set') {
-      // Direct set in USDT
-      await updateDoc(userRef, { 
-        balanceUsdt: amount,
-        balance: amount * 106 // Legacy INR field for backward compatibility
-      });
+      await updateDoc(userRef, { balanceUsdt: rounded });
     } else if (type === 'increase') {
-      // Atomic increment in USDT
-      await updateDoc(userRef, { 
-        balanceUsdt: increment(amount),
-        balance: increment(amount * 106)
-      });
+      await updateDoc(userRef, { balanceUsdt: increment(rounded) });
     } else if (type === 'decrease') {
-      // Atomic decrement in USDT
-      await updateDoc(userRef, { 
-        balanceUsdt: increment(-amount),
-        balance: increment(-amount * 106)
-      });
+      await updateDoc(userRef, { balanceUsdt: increment(-rounded) });
     }
     
-    // Log balance change
     await logAdminAction('balance_update', {
       targetUid: uid,
-      amountUsdt: amount,
-      amountInr: amount * 106,
+      amountUsdt: rounded,
+      amountInr: parseFloat((rounded * 106).toFixed(2)),
       type,
       reason,
       timestamp: new Date().toISOString()
@@ -150,12 +138,12 @@ export const getUserBalance = async (uid) => {
   try {
     const result = await getUserData(uid);
     if (result.success) {
-      // Return USDT balance as primary
+      const usdt = result.data.balanceUsdt || 0;
       return { 
         success: true, 
-        balance: result.data.balanceUsdt || 0,
-        balanceUsdt: result.data.balanceUsdt || 0,
-        balanceInr: result.data.balance || 0
+        balance: usdt,
+        balanceUsdt: usdt,
+        balanceInr: parseFloat((usdt * 106).toFixed(2))
       };
     }
     return { success: false, error: 'User not found' };
@@ -321,14 +309,13 @@ export const approveDeposit = async (depositId, adminUid) => {
         processedBy: adminUid
       });
       
-      // Increase user balance in USDT
-      const amountUsdt = depositData.amountUsdt || depositData.amount / 106; // Fallback for old deposits
-      const amountInr = depositData.amountInr || depositData.amount; // Fallback for old deposits
+      // Deposit is in USDT — get amountUsdt (primary field)
+      const amountUsdt = parseFloat((depositData.amountUsdt || 0).toFixed(4));
       
+      // Increase user balanceUsdt only
       transaction.update(userRef, {
         balanceUsdt: increment(amountUsdt),
-        balance: increment(amountInr), // Legacy field
-        totalDeposits: increment(amountInr)
+        totalDepositsUsdt: increment(amountUsdt)
       });
     });
     
@@ -336,8 +323,8 @@ export const approveDeposit = async (depositId, adminUid) => {
     await logAdminAction('approve_deposit', {
       depositId,
       uid: depositData.uid,
-      amountUsdt: depositData.amountUsdt || depositData.amount / 106,
-      amountInr: depositData.amountInr || depositData.amount,
+      amountUsdt: depositData.amountUsdt,
+      amountInr: depositData.amountInr,
       adminUid
     });
     
@@ -414,9 +401,8 @@ export const approveWithdrawal = async (withdrawalId, adminUid) => {
       
       const userData = userSnap.data();
       
-      // Check balance in USDT
-      const amountUsdt = withdrawalData.amountUsdt || withdrawalData.amount / 106; // Fallback for old withdrawals
-      const amountInr = withdrawalData.amountInr || withdrawalData.amount; // Fallback for old withdrawals
+      // Withdrawal stores amountUsdt (converted from INR at submit time)
+      const amountUsdt = parseFloat((withdrawalData.amountUsdt || 0).toFixed(4));
       const userBalanceUsdt = userData.balanceUsdt || 0;
       
       if (userBalanceUsdt < amountUsdt) {
@@ -430,11 +416,10 @@ export const approveWithdrawal = async (withdrawalId, adminUid) => {
         processedBy: adminUid
       });
       
-      // Decrease user balance in USDT
+      // Decrease user balanceUsdt only
       transaction.update(userRef, {
         balanceUsdt: increment(-amountUsdt),
-        balance: increment(-amountInr), // Legacy field
-        totalWithdrawals: increment(amountInr)
+        totalWithdrawalsUsdt: increment(amountUsdt)
       });
     });
     
@@ -442,8 +427,8 @@ export const approveWithdrawal = async (withdrawalId, adminUid) => {
     await logAdminAction('approve_withdrawal', {
       withdrawalId,
       uid: withdrawalData.uid,
-      amountUsdt: withdrawalData.amountUsdt || withdrawalData.amount / 106,
-      amountInr: withdrawalData.amountInr || withdrawalData.amount,
+      amountUsdt: withdrawalData.amountUsdt,
+      amountInr: withdrawalData.amountInr,
       adminUid
     });
     
@@ -567,4 +552,48 @@ export const getUserActivity = async (uid) => {
     console.error('Get user activity error:', error);
     return { success: false, error: error.message };
   }
+};
+
+
+// ============================================
+// REAL-TIME LISTENERS (onSnapshot)
+// ============================================
+
+export const listenToUserDeposits = (uid, callback) => {
+  const depositsRef = collection(db, 'deposits');
+  const q = query(depositsRef, where('uid', '==', uid), orderBy('createdAt', 'desc'));
+  
+  return onSnapshot(q, (snapshot) => {
+    const deposits = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    callback(deposits);
+  }, (error) => {
+    console.error('Deposits listener error:', error);
+    callback([]);
+  });
+};
+
+export const listenToUserWithdrawals = (uid, callback) => {
+  const withdrawalsRef = collection(db, 'withdrawals');
+  const q = query(withdrawalsRef, where('uid', '==', uid), orderBy('createdAt', 'desc'));
+  
+  return onSnapshot(q, (snapshot) => {
+    const withdrawals = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    callback(withdrawals);
+  }, (error) => {
+    console.error('Withdrawals listener error:', error);
+    callback([]);
+  });
+};
+
+export const listenToUserBalance = (uid, callback) => {
+  const userRef = doc(db, 'users', uid);
+  
+  return onSnapshot(userRef, (snapshot) => {
+    if (snapshot.exists()) {
+      const data = snapshot.data();
+      callback(data.balanceUsdt || 0);
+    }
+  }, (error) => {
+    console.error('Balance listener error:', error);
+  });
 };

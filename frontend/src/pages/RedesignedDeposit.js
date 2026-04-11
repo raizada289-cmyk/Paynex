@@ -226,9 +226,14 @@ const RedesignedDeposit = () => {
     try {
       setUploadProgress(25);
       
-      // Submit deposit using service
+      // Deposit is in USDT — store both amountUsdt and amountInr
+      const amountUsdt = parseFloat(parsedAmount.toFixed(4));
+      const amountInr = parseFloat((parsedAmount * 106).toFixed(2));
+      
       const depositData = {
-        amount: parsedAmount,
+        amountUsdt: amountUsdt,
+        amountInr: amountInr,
+        amount: amountUsdt, // Keep for backward compatibility
         txId: txid.trim(),
         network: selectedNetwork.id,
         networkName: selectedNetwork.name,

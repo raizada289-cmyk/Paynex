@@ -3,11 +3,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { User, Mail, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Trash2, Plus, Camera, Link2, Users, X, Send, MessageCircle } from 'lucide-react';
 import { getAccounts, addAccount, deleteAccount } from '../utils/storage';
-import { getUserDeposits, getUserWithdrawals, getUserData } from '../services/firebaseService';
+import { listenToUserDeposits, listenToUserWithdrawals, listenToUserBalance } from '../services/firebaseService';
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import TransactionModal from '../components/TransactionModal';
-import { inrToUsdt, formatUsdt, formatInr } from '../utils/currency';
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -37,45 +36,44 @@ const Profile = () => {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [copiedModalLink, setCopiedModalLink] = useState(false);
 
-  const refreshData = async () => {
+  const refreshData = () => {
     if (!user?.uid) return;
-    
-    setLoading(true);
-    try {
-      // Fetch user data for balance (now in USDT)
-      const userData = await getUserData(user.uid);
-      if (userData.success) {
-        setBalance(userData.data.balanceUsdt || 0); // Store USDT balance
-      }
-
-      // Fetch deposits
-      const depositsResult = await getUserDeposits(user.uid);
-      if (depositsResult.success) {
-        setDeposits(depositsResult.deposits);
-      }
-
-      // Fetch withdrawals
-      const withdrawalsResult = await getUserWithdrawals(user.uid);
-      if (withdrawalsResult.success) {
-        setWithdrawals(withdrawalsResult.withdrawals);
-      }
-
-      // Fetch accounts (still from localStorage for now)
-      setAccounts(getAccounts());
-
-      // Refresh user data in auth context
-      await refreshUser();
-    } catch (error) {
-      console.error('Error fetching profile data:', error);
-    } finally {
-      setLoading(false);
-    }
+    setAccounts(getAccounts());
   };
 
+  // Real-time listeners for deposits, withdrawals, and balance
   useEffect(() => {
-    if (!user) return;
-    refreshData();
-  }, [user]);
+    if (!user?.uid) {
+      setLoading(false);
+      return;
+    }
+    
+    // Set up onSnapshot listeners
+    const unsubDeposits = listenToUserDeposits(user.uid, (deps) => {
+      setDeposits(deps);
+    });
+    
+    const unsubWithdrawals = listenToUserWithdrawals(user.uid, (wdrs) => {
+      setWithdrawals(wdrs);
+    });
+    
+    const unsubBalance = listenToUserBalance(user.uid, (bal) => {
+      setBalance(bal);
+      setLoading(false);
+    });
+    
+    // Load accounts from localStorage
+    setAccounts(getAccounts());
+    setLoading(false);
+    
+    // Cleanup listeners on unmount
+    return () => {
+      unsubDeposits();
+      unsubWithdrawals();
+      unsubBalance();
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid]);
 
   if (!user) return null;
 

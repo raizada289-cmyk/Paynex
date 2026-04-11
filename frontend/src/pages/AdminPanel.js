@@ -12,7 +12,6 @@ import {
   approveDeposit, rejectDeposit, approveWithdrawal, rejectWithdrawal,
   updateBalance, updateUserStatus, getAdminLogs
 } from '../services/firebaseService';
-import { inrToUsdt, formatUsdt } from '../utils/currency';
 
 const ADMIN_EMAIL = "raizada289@gmail.com";
 
@@ -132,27 +131,27 @@ const AdminPanel = () => {
 
   const updateDepositStats = (depositsData) => {
     const pending = depositsData.filter(d => d.status === 'pending');
-    const total = depositsData
+    const totalUsdt = depositsData
       .filter(d => d.status === 'approved')
-      .reduce((sum, d) => sum + (d.amount || 0), 0);
+      .reduce((sum, d) => sum + (d.amountUsdt || 0), 0);
     
     setStats(prev => ({
       ...prev,
       pendingDeposits: pending.length,
-      totalDepositsAmount: total
+      totalDepositsUsdt: totalUsdt
     }));
   };
 
   const updateWithdrawalStats = (withdrawalsData) => {
     const pending = withdrawalsData.filter(w => w.status === 'pending');
-    const total = withdrawalsData
+    const totalUsdt = withdrawalsData
       .filter(w => w.status === 'approved')
-      .reduce((sum, w) => sum + (w.amount || 0), 0);
+      .reduce((sum, w) => sum + (w.amountUsdt || 0), 0);
     
     setStats(prev => ({
       ...prev,
       pendingWithdrawals: pending.length,
-      totalWithdrawalsAmount: total
+      totalWithdrawalsUsdt: totalUsdt
     }));
   };
 
@@ -511,8 +510,8 @@ const AdminPanel = () => {
                       <td className="py-3 px-4 text-slate-300">{u.email}</td>
                       <td className="py-3 px-4">
                         <div>
-                          <span className="text-green-400 font-semibold">₹{u.balance || 0}</span>
-                          <p className="text-slate-500 text-xs">≈ {formatUsdt(inrToUsdt(u.balance || 0))}</p>
+                          <span className="text-green-400 font-semibold">{(u.balanceUsdt || 0).toFixed(2)} USDT</span>
+                          <p className="text-slate-500 text-xs">≈ ₹{((u.balanceUsdt || 0) * 106).toLocaleString('en-IN')}</p>
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -579,8 +578,8 @@ const AdminPanel = () => {
                       <td className="py-3 px-4 text-slate-300 text-sm">{users.find(u => u.uid === d.uid)?.email || d.uid}</td>
                       <td className="py-3 px-4">
                         <div>
-                          <span className="text-green-400 font-semibold">₹{d.amount}</span>
-                          <p className="text-slate-500 text-xs">≈ {formatUsdt(inrToUsdt(d.amount))}</p>
+                          <span className="text-green-400 font-semibold">{(d.amountUsdt || 0).toFixed(2)} USDT</span>
+                          <p className="text-slate-500 text-xs">≈ ₹{(d.amountInr || 0).toLocaleString('en-IN')}</p>
                         </div>
                       </td>
                       <td className="py-3 px-4 text-slate-300 text-sm">{d.networkName || d.network}</td>
@@ -645,8 +644,8 @@ const AdminPanel = () => {
                       <td className="py-3 px-4 text-slate-300 text-sm">{users.find(u => u.uid === w.uid)?.email || w.uid}</td>
                       <td className="py-3 px-4">
                         <div>
-                          <span className="text-orange-400 font-semibold">₹{w.amount}</span>
-                          <p className="text-slate-500 text-xs">≈ {formatUsdt(inrToUsdt(w.amount))}</p>
+                          <span className="text-orange-400 font-semibold">₹{(w.amountInr || w.amount || 0).toLocaleString('en-IN')}</span>
+                          <p className="text-slate-500 text-xs">≈ {(w.amountUsdt || 0).toFixed(2)} USDT</p>
                         </div>
                       </td>
                       <td className="py-3 px-4 text-slate-300 text-sm">{w.withdrawalDetails?.method || 'N/A'}</td>
@@ -750,8 +749,8 @@ const AdminPanel = () => {
                   </div>
                   <div>
                     <p className="text-slate-400 text-sm">Balance</p>
-                    <p className="text-green-400 font-bold text-xl">₹{selectedUser.balance || 0}</p>
-                    <p className="text-slate-500 text-sm">≈ {formatUsdt(inrToUsdt(selectedUser.balance || 0))}</p>
+                    <p className="text-green-400 font-bold text-xl">{(selectedUser.balanceUsdt || 0).toFixed(2)} USDT</p>
+                    <p className="text-slate-500 text-sm">≈ ₹{((selectedUser.balanceUsdt || 0) * 106).toLocaleString('en-IN')}</p>
                   </div>
                   <div>
                     <p className="text-slate-400 text-sm">Total Deposits</p>
@@ -849,8 +848,17 @@ const AdminPanel = () => {
                   </div>
                   <div>
                     <p className="text-slate-400 text-sm">Amount</p>
-                    <p className="text-green-400 font-bold text-xl">₹{selectedTransaction.amount}</p>
-                    <p className="text-slate-500 text-sm">≈ {formatUsdt(inrToUsdt(selectedTransaction.amount))}</p>
+                    {selectedTransaction.type === 'deposit' ? (
+                      <>
+                        <p className="text-green-400 font-bold text-xl">{(selectedTransaction.amountUsdt || 0).toFixed(2)} USDT</p>
+                        <p className="text-slate-500 text-sm">≈ ₹{(selectedTransaction.amountInr || 0).toLocaleString('en-IN')}</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-green-400 font-bold text-xl">₹{(selectedTransaction.amountInr || selectedTransaction.amount || 0).toLocaleString('en-IN')}</p>
+                        <p className="text-slate-500 text-sm">≈ {(selectedTransaction.amountUsdt || 0).toFixed(2)} USDT</p>
+                      </>
+                    )}
                   </div>
                   {selectedTransaction.type === 'deposit' && (
                     <>
@@ -990,8 +998,8 @@ const AdminPanel = () => {
                 <div>
                   <p className="text-slate-400 text-sm">User</p>
                   <p className="text-white font-medium">{balanceModal.email}</p>
-                  <p className="text-green-400 text-lg font-bold mt-1">Current Balance: ₹{balanceModal.balance || 0}</p>
-                  <p className="text-slate-500 text-sm">≈ {formatUsdt(inrToUsdt(balanceModal.balance || 0))}</p>
+                  <p className="text-green-400 text-lg font-bold mt-1">Current Balance: {(balanceModal.balanceUsdt || 0).toFixed(2)} USDT</p>
+                  <p className="text-slate-500 text-sm">≈ ₹{((balanceModal.balanceUsdt || 0) * 106).toLocaleString('en-IN')}</p>
                 </div>
 
                 <div>

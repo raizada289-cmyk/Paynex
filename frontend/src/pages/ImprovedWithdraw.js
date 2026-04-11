@@ -22,7 +22,7 @@ const ImprovedWithdraw = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  // Fetch balance from Firestore
+  // Fetch balance from Firestore (USDT)
   useEffect(() => {
     const fetchBalance = async () => {
       if (!user?.uid) {
@@ -32,7 +32,7 @@ const ImprovedWithdraw = () => {
       try {
         const result = await checkBalance(user.uid);
         if (result.success) {
-          setBalance(result.balance || 0);
+          setBalance(result.balanceUsdt || 0); // Balance is in USDT
         }
       } catch (error) {
         console.error('Error fetching balance:', error);
@@ -55,16 +55,21 @@ const ImprovedWithdraw = () => {
 
   const handleWithdrawal = async (e) => {
     e.preventDefault();
-    const amount = parseFloat(withdrawalData.amount);
+    // User enters amount in INR
+    const amountInr = parseFloat(withdrawalData.amount);
 
-    if (amount <= 0 || isNaN(amount)) {
+    if (amountInr <= 0 || isNaN(amountInr)) {
       toast.error('Please enter a valid amount!');
       return;
     }
 
-    // Check balance with detailed error message
-    if (amount > balance) {
-      toast.error(`Insufficient balance. Maximum available: ₹${balance}`);
+    // Convert INR to USDT for validation
+    const amountUsdt = parseFloat((amountInr / 106).toFixed(4));
+
+    // Validate against USDT balance
+    if (amountUsdt > balance) {
+      const maxInr = parseFloat((balance * 106).toFixed(2));
+      toast.error(`Insufficient balance. Maximum available: ${balance.toFixed(2)} USDT (≈ ₹${maxInr.toLocaleString('en-IN')})`);
       return;
     }
 
@@ -91,9 +96,11 @@ const ImprovedWithdraw = () => {
         )
       };
 
-      // Submit withdrawal using service
+      // Submit withdrawal — store both amountUsdt and amountInr
       const result = await submitWithdrawal(user.uid, {
-        amount: amount,
+        amountUsdt: amountUsdt,
+        amountInr: amountInr,
+        amount: amountInr, // Keep for backward compatibility
         withdrawalDetails: withdrawalDetails
       });
 
@@ -150,7 +157,7 @@ const ImprovedWithdraw = () => {
               <span className="text-slate-400">Loading...</span>
             ) : (
               <span className="text-white font-bold text-xl" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-                ₹{balance.toLocaleString('en-IN')}
+                {balance.toFixed(2)} USDT
               </span>
             )}
           </p>
