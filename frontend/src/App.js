@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import SimpleNavbar from './components/SimpleNavbar';
 import Footer from './components/Footer';
 import DraggableChat from './components/DraggableChat';
+import NotificationBanner from './components/NotificationBanner';
 import MobileBottomNav from './components/MobileBottomNav';
 import { ToastProvider } from './components/ToastProvider';
 import { AuthProvider, useAuth } from './utils/AuthContext';
@@ -51,6 +52,7 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Footer />
+      <NotificationBanner />
       <DraggableChat />
       <MobileBottomNav />
     </>

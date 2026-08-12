@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Shield, CheckCircle, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { generateRecentWithdrawals } from '../utils/mockData';
+import RatesUpdatedStamp from '../components/RatesUpdatedStamp';
 
 const RATES = {
   UPI: 115,
@@ -152,7 +153,9 @@ const ImprovedHomepage = () => {
           transition={{ delay: 0.1 }}
           className="bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-8 max-w-4xl mx-auto"
         >
-          <h3 className="text-white font-semibold mb-4 text-center">Current Rates</h3>
+          <div className="flex items-center justify-center gap-2 mb-4">
+            <h3 className="text-white font-semibold text-center">Current Rates</h3>
+          </div>
           <div className="grid grid-cols-3 gap-4">
             {Object.entries(RATES).map(([method, rate]) => (
               <div key={method} className="bg-slate-950 rounded-xl p-4 text-center border border-slate-800">
@@ -160,6 +163,9 @@ const ImprovedHomepage = () => {
                 <p className="text-2xl font-bold text-blue-400">₹{rate}</p>
               </div>
             ))}
+          </div>
+          <div className="flex justify-center mt-4">
+            <RatesUpdatedStamp />
           </div>
         </motion.div>
 
