@@ -8,6 +8,7 @@ import NotificationBanner from './components/NotificationBanner';
 import MobileBottomNav from './components/MobileBottomNav';
 import { ToastProvider } from './components/ToastProvider';
 import { AuthProvider, useAuth } from './utils/AuthContext';
+import { NotificationProvider } from './utils/NotificationContext';
 import ImprovedHomepage from './pages/ImprovedHomepage';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -64,9 +65,11 @@ function App() {
     <div className="App">
       <BrowserRouter>
         <AuthProvider>
-          <ToastProvider>
-            <AppRoutes />
-          </ToastProvider>
+          <NotificationProvider>
+            <ToastProvider>
+              <AppRoutes />
+            </ToastProvider>
+          </NotificationProvider>
         </AuthProvider>
       </BrowserRouter>
     </div>

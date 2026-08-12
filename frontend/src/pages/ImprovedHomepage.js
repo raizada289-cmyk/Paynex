@@ -80,6 +80,7 @@ const ImprovedHomepage = () => {
   const [usdtAmount, setUsdtAmount] = useState('');
   const [inrAmount, setInrAmount] = useState(0);
   const [txCount] = useState(() => getTxCount());
+  const [flashMethods, setFlashMethods] = useState([]);
   const allWithdrawalsRef = useRef(generateRecentWithdrawals());
   const poolIndexRef = useRef(LIST_SIZE);
   const timeIndexRef = useRef(0);
@@ -87,6 +88,27 @@ const ImprovedHomepage = () => {
     const initial = allWithdrawalsRef.current.slice(0, LIST_SIZE);
     return initial.map((w, i) => buildWithdrawal(w.name, i));
   });
+
+  // Flash rate cards whenever a rate value changes (vs. last seen values)
+  useEffect(() => {
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem('paynex_last_rates') || 'null'); } catch (e) { stored = null; }
+    let toFlash;
+    if (!stored) {
+      // First visit — flash all once so the effect is visible
+      toFlash = Object.keys(RATES);
+    } else {
+      toFlash = Object.keys(RATES).filter((m) => stored[m] !== RATES[m]);
+    }
+    if (toFlash.length) {
+      setFlashMethods(toFlash);
+      const t = setTimeout(() => setFlashMethods([]), 3000);
+      try { localStorage.setItem('paynex_last_rates', JSON.stringify(RATES)); } catch (e) { /* ignore */ }
+      return () => clearTimeout(t);
+    }
+    try { localStorage.setItem('paynex_last_rates', JSON.stringify(RATES)); } catch (e) { /* ignore */ }
+    return undefined;
+  }, []);
 
   const getNextWithdrawal = useCallback(() => {
     const pool = allWithdrawalsRef.current;
@@ -158,7 +180,11 @@ const ImprovedHomepage = () => {
           </div>
           <div className="grid grid-cols-3 gap-4">
             {Object.entries(RATES).map(([method, rate]) => (
-              <div key={method} className="bg-slate-950 rounded-xl p-4 text-center border border-slate-800">
+              <div
+                key={method}
+                className={`bg-slate-950 rounded-xl p-4 text-center border border-slate-800 ${flashMethods.includes(method) ? 'rate-flash' : ''}`}
+                data-testid={`rate-card-${method}`}
+              >
                 <p className="text-slate-400 text-sm mb-1">{method}</p>
                 <p className="text-2xl font-bold text-blue-400">₹{rate}</p>
               </div>

@@ -385,3 +385,51 @@ agent_communication:
       approved/rejected trigger is admin-gated by Firestore rules, so live E2E needs an admin approval which
       was intentionally not performed. Firebase setup unchanged.
 
+
+  - task: "Notification Center (bell + dropdown history)"
+    implemented: true
+    working: true
+    file: "utils/NotificationContext.js, components/NotificationBell.js, components/SimpleNavbar.js, App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+          Centralized NotificationProvider now owns the watcher, transient banners, persisted history
+          (localStorage paynex_notifications_<uid>, cap 50), unread count, chime. Bell in navbar (desktop+mobile)
+          shows unread badge; dropdown lists past approvals/rejections with relative time, marks read on open,
+          Clear all. Verified via seeded history: badge=2, 2 items render (green approved / red rejected), badge
+          clears after open. Empty state shown when none.
+  - task: "Sound cue chime on approval/rejection banner"
+    implemented: true
+    working: "NA"
+    file: "utils/NotificationContext.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Soft two-note Web Audio chime (E5->B5) plays in notify() alongside banner+history. Wrapped in try/catch and resumes suspended AudioContext. Can't audibly verify headless; fires on real approve/reject (admin-gated)."
+  - task: "Rate change flash on rate cards"
+    implemented: true
+    working: true
+    file: "pages/ImprovedHomepage.js, index.css"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Compares current RATES to localStorage paynex_last_rates; flashes changed cards (rateFlash keyframe, blue glow) for ~3s. Verified: after setting baseline to 110/110/108, UPI+CDM cards received 'rate-flash' class and blue glow visible; no flash when unchanged."
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      Added Notification Center (bell+history), sound chime, and rate-change flash. Verified bell/badge/history
+      and rate flash via UI. Chime + banner fire on real admin approve/reject (admin-gated by Firestore rules).
+      Admin flow (AdminPanel approve/reject) is unchanged and ready — user will log in as admin themselves to test.
+      No admin password used; Firebase setup unchanged; no live FCM.
+

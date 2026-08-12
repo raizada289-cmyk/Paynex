@@ -1,103 +1,14 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, XCircle, X } from 'lucide-react';
-import { useAuth } from '../utils/AuthContext';
-import { listenToUserDeposits, listenToUserWithdrawals } from '../services/firebaseService';
+import { useNotifications } from '../utils/NotificationContext';
 
-// Real-time, in-app notification banner.
-// Watches the logged-in user's deposits & withdrawals and shows a banner
-// whenever a transaction transitions to "approved" or "rejected".
-// Uses localStorage to remember statuses already seen so we never re-notify
-// for historical transactions or on page refresh. (No FCM / push involved.)
-
-const NOTIFY_STATUSES = ['approved', 'rejected'];
-const AUTO_DISMISS_MS = 9000;
-
-const formatInr = (v) => `\u20b9${Number(v || 0).toLocaleString('en-IN')}`;
-const formatUsdt = (v) => `${parseFloat(v || 0)} USDT`;
-
+// Transient top-center banner shown when a transaction is approved/rejected.
+// Data + sound + history are handled by NotificationContext; this only renders.
 const NotificationBanner = () => {
-  const { user } = useAuth();
-  const [banners, setBanners] = useState([]);
-  const seenRef = useRef({});
-  const storageKey = user?.uid ? `paynex_seen_status_${user.uid}` : null;
-  const idCounter = useRef(0);
+  const { banners, dismissBanner } = useNotifications();
 
-  const persist = useCallback(() => {
-    if (storageKey) {
-      try { localStorage.setItem(storageKey, JSON.stringify(seenRef.current)); } catch (e) { /* ignore */ }
-    }
-  }, [storageKey]);
-
-  const addBanner = useCallback((banner) => {
-    idCounter.current += 1;
-    const id = idCounter.current;
-    setBanners((prev) => [...prev, { ...banner, id }]);
-    setTimeout(() => {
-      setBanners((prev) => prev.filter((b) => b.id !== id));
-    }, AUTO_DISMISS_MS);
-  }, []);
-
-  const dismiss = (id) => setBanners((prev) => prev.filter((b) => b.id !== id));
-
-  // Load persisted seen-status map when user changes
-  useEffect(() => {
-    if (!storageKey) { seenRef.current = {}; return; }
-    try {
-      const raw = localStorage.getItem(storageKey);
-      seenRef.current = raw ? JSON.parse(raw) : {};
-    } catch (e) {
-      seenRef.current = {};
-    }
-  }, [storageKey]);
-
-  useEffect(() => {
-    if (!user?.uid) return undefined;
-
-    const process = (docs, kind) => {
-      let changed = false;
-      docs.forEach((d) => {
-        const key = `${kind}_${d.id}`;
-        const status = String(d.status || '').toLowerCase();
-        const prev = seenRef.current[key];
-
-        if (prev === undefined) {
-          // First time we see this transaction – baseline only, no notification
-          seenRef.current[key] = status;
-          changed = true;
-          return;
-        }
-        if (prev !== status && NOTIFY_STATUSES.includes(status)) {
-          const noun = kind === 'dep' ? 'deposit' : 'withdrawal';
-          const amountText = kind === 'dep'
-            ? formatUsdt(d.amountUsdt != null ? d.amountUsdt : d.amount)
-            : formatInr(d.amount != null ? d.amount : d.amountInr);
-          const approved = status === 'approved';
-          addBanner({
-            type: approved ? 'success' : 'error',
-            title: 'Transaction Update',
-            message: `Your ${noun} of ${amountText} has been ${approved ? 'approved' : 'rejected'}`,
-          });
-          seenRef.current[key] = status;
-          changed = true;
-        } else if (prev !== status) {
-          seenRef.current[key] = status;
-          changed = true;
-        }
-      });
-      if (changed) persist();
-    };
-
-    const unsubDeposits = listenToUserDeposits(user.uid, (deps) => process(deps, 'dep'));
-    const unsubWithdrawals = listenToUserWithdrawals(user.uid, (wds) => process(wds, 'wd'));
-
-    return () => {
-      unsubDeposits && unsubDeposits();
-      unsubWithdrawals && unsubWithdrawals();
-    };
-  }, [user?.uid, addBanner, persist]);
-
-  if (!user?.uid) return null;
+  if (!banners.length) return null;
 
   return (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-full max-w-md px-3 space-y-2 pointer-events-none">
@@ -124,7 +35,7 @@ const NotificationBanner = () => {
               <p className="text-slate-200 text-sm mt-0.5">{b.message}</p>
             </div>
             <button
-              onClick={() => dismiss(b.id)}
+              onClick={() => dismissBanner(b.id)}
               className="text-slate-300 hover:text-white transition-colors flex-shrink-0"
               aria-label="Dismiss notification"
             >

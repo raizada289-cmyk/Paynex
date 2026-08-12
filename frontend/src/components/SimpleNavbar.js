@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { LogOut, Menu, X, Shield } from 'lucide-react';
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from './ToastProvider';
+import NotificationBell from './NotificationBell';
 
 const ADMIN_EMAIL = "raizada289@gmail.com";
 
@@ -70,6 +71,7 @@ const SimpleNavbar = () => {
 
             {user ? (
               <div className="flex items-center gap-4">
+                <NotificationBell />
                 {isAdmin && (
                   <Link
                     to="/admin"
@@ -110,13 +112,16 @@ const SimpleNavbar = () => {
           </div>
 
           {/* Mobile Menu Button */}
-          <button
-            onClick={() => setShowMobileMenu(!showMobileMenu)}
-            className="md:hidden p-2 rounded-lg hover:bg-slate-800 transition-colors"
-            data-testid="mobile-menu-button"
-          >
-            {showMobileMenu ? <X size={24} className="text-white" /> : <Menu size={24} className="text-white" />}
-          </button>
+          <div className="md:hidden flex items-center gap-2">
+            {user && <NotificationBell />}
+            <button
+              onClick={() => setShowMobileMenu(!showMobileMenu)}
+              className="p-2 rounded-lg hover:bg-slate-800 transition-colors"
+              data-testid="mobile-menu-button"
+            >
+              {showMobileMenu ? <X size={24} className="text-white" /> : <Menu size={24} className="text-white" />}
+            </button>
+          </div>
         </div>
       </div>
 
