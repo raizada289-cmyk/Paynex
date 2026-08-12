@@ -55,8 +55,8 @@ gsutil cors get gs://paynex-b6610.appspot.com
 [
   {
     "origin": [
-      "https://github-paynex-sync.preview.emergentagent.com",
-      "https://*.preview.emergentagent.com",
+      "https://paynex-deploy.preview.emergentagent.com",
+      "https://paynex-deploy.preview.emergentagent.com",
       "http://localhost:3000"
     ],
     "method": ["GET", "POST", "PUT", "DELETE", "HEAD"],

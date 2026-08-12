@@ -1,8 +1,8 @@
 [
   {
     "origin": [
-      "https://github-paynex-sync.preview.emergentagent.com",
-      "https://*.preview.emergentagent.com",
+      "https://paynex-deploy.preview.emergentagent.com",
+      "https://paynex-deploy.preview.emergentagent.com",
       "http://localhost:3000",
       "http://localhost:8001",
       "*"
