@@ -6,6 +6,7 @@ import { useToast } from '../components/ToastProvider';
 import { useAuth } from '../utils/AuthContext';
 import { submitWithdrawal, checkBalance } from '../services/withdrawalService';
 import { getUserAccounts } from '../services/firebaseService';
+import { getRate, WITHDRAWAL_MIN_INR } from '../utils/currency';
 
 const ImprovedWithdraw = () => {
   const navigate = useNavigate();
@@ -21,6 +22,12 @@ const ImprovedWithdraw = () => {
   const [balance, setBalance] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
+  const method = withdrawalData.method;
+  const minInr = WITHDRAWAL_MIN_INR[method] || 0;
+  const rate = getRate(method);
+  const amountNum = parseFloat(withdrawalData.amount);
+  const belowMin = withdrawalData.amount !== '' && !isNaN(amountNum) && amountNum < minInr;
 
   // Fetch balance from Firestore (USDT)
   useEffect(() => {
@@ -66,12 +73,18 @@ const ImprovedWithdraw = () => {
       return;
     }
 
-    // Convert INR to USDT for validation
-    const amountUsdt = parseFloat((amountInr / 106).toFixed(4));
+    // Enforce per-method minimum withdrawal (INR)
+    if (amountInr < minInr) {
+      toast.error(`Minimum withdrawal for this method is ₹${minInr}`);
+      return;
+    }
+
+    // Convert INR to USDT using the selected method's rate
+    const amountUsdt = parseFloat((amountInr / rate).toFixed(4));
 
     // Validate against USDT balance
     if (amountUsdt > balance) {
-      const maxInr = parseFloat((balance * 106).toFixed(2));
+      const maxInr = parseFloat((balance * rate).toFixed(2));
       toast.error(`Insufficient balance. Maximum available: ${balance.toFixed(2)} USDT (≈ ₹${maxInr.toLocaleString('en-IN')})`);
       return;
     }
@@ -89,12 +102,12 @@ const ImprovedWithdraw = () => {
       const withdrawalDetails = {
         accountName: selectedAccount.name,
         method: withdrawalData.method,
-        ...(selectedAccount.type === 'upi' 
+        ...(selectedAccount.type === 'upi'
           ? { upiId: selectedAccount.upiId }
-          : { 
+          : {
               bankName: selectedAccount.bankName,
               accountNumber: selectedAccount.accountNumber,
-              ifscCode: selectedAccount.ifscCode
+              ifscCode: selectedAccount.ifscCode || selectedAccount.ifsc
             }
         )
       };
@@ -242,11 +255,25 @@ const ImprovedWithdraw = () => {
                   type="number"
                   value={withdrawalData.amount}
                   onChange={(e) => setWithdrawalData({ ...withdrawalData, amount: e.target.value })}
+                  onWheel={(e) => e.target.blur()}
                   required
-                  placeholder="Enter amount"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                  placeholder="Enter amount in INR"
+                  className={`w-full bg-slate-950 border rounded-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none transition-all ${
+                    belowMin
+                      ? 'border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500'
+                      : 'border-slate-800 focus:border-blue-500'
+                  }`}
                   data-testid="withdraw-amount-input"
                 />
+                {belowMin ? (
+                  <p className="text-red-400 text-xs mt-1.5 flex items-center gap-1" data-testid="withdraw-min-error">
+                    <AlertCircle size={12} /> Minimum withdrawal for this method is ₹{minInr}
+                  </p>
+                ) : (
+                  <p className="text-slate-500 text-xs mt-1.5">
+                    Minimum for {method}: ₹{minInr.toLocaleString('en-IN')} · Rate ₹{rate}/USDT
+                  </p>
+                )}
               </div>
 
               <div>
@@ -265,7 +292,7 @@ const ImprovedWithdraw = () => {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || belowMin}
                 className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white py-4 rounded-lg font-bold text-lg transition-all shadow-lg flex items-center justify-center gap-2"
                 data-testid="withdraw-submit-button"
               >

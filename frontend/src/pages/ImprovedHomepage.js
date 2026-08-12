@@ -5,9 +5,9 @@ import { useNavigate } from 'react-router-dom';
 import { generateRecentWithdrawals } from '../utils/mockData';
 
 const RATES = {
-  UPI: 106,
-  IMPS: 106,
-  CDM: 103
+  UPI: 115,
+  IMPS: 115,
+  CDM: 112
 };
 
 const LIST_SIZE = 8;
@@ -177,6 +177,7 @@ const ImprovedHomepage = () => {
                 type="number"
                 value={usdtAmount}
                 onChange={handleUsdtChange}
+                onWheel={(e) => e.target.blur()}
                 placeholder="Enter USDT amount"
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-6 py-4 text-white text-lg focus:outline-none focus:border-blue-500 transition-colors"
                 style={{ fontFamily: 'JetBrains Mono, monospace' }}
@@ -237,7 +238,44 @@ const ImprovedHomepage = () => {
           </div>
 
           <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Mobile: stacked cards */}
+            <div className="sm:hidden divide-y divide-slate-800" data-testid="withdrawals-mobile-list">
+              <AnimatePresence initial={false}>
+                {displayedWithdrawals.map((withdrawal) => (
+                  <motion.div
+                    key={withdrawal._uid}
+                    initial={{ opacity: 0, y: -12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="p-4"
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 flex-shrink-0 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-sm font-semibold">
+                          {withdrawal.name.charAt(0)}
+                        </div>
+                        <span className="text-white font-medium truncate">{withdrawal.name}</span>
+                      </div>
+                      <span className="text-green-400 font-semibold flex-shrink-0" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                        ₹{withdrawal.amount.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="px-2.5 py-0.5 bg-blue-500/10 border border-blue-500/30 text-blue-400 rounded-full text-xs">
+                        {withdrawal.method}
+                      </span>
+                      <div className="flex items-center gap-1.5 text-slate-400 text-xs">
+                        <Clock size={12} />
+                        {withdrawal.timeAgo}
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+
+            {/* Desktop: table */}
+            <div className="hidden sm:block overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-slate-950 border-b border-slate-800">
                   <tr>

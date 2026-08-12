@@ -5,6 +5,7 @@ import { Copy, CheckCircle, Upload, AlertTriangle, ArrowRight, Shield, Loader2, 
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import { submitDeposit } from '../services/depositService';
+import { MIN_DEPOSIT_USDT, DISPLAY_RATE } from '../utils/currency';
 
 const NETWORKS = [
   {
@@ -71,6 +72,11 @@ const RedesignedDeposit = () => {
   const [showTimeout, setShowTimeout] = useState(false);
   const timerRef = useRef(null);
   const expired = timeLeft <= 0;
+
+  // Minimum deposit validation (section 12)
+  const parsedAmountNum = parseFloat(amount);
+  const amountBelowMin = amount !== '' && !isNaN(parsedAmountNum) && parsedAmountNum < MIN_DEPOSIT_USDT;
+  const amountValid = !isNaN(parsedAmountNum) && parsedAmountNum >= MIN_DEPOSIT_USDT;
 
   // Image compression utility - runs in background
   const compressImage = useCallback(async (file, maxWidth = 1200, quality = 0.7) => {
@@ -197,6 +203,12 @@ const RedesignedDeposit = () => {
       return;
     }
 
+    // Enforce minimum deposit BEFORE any upload / deposit creation
+    if (parsedAmount < MIN_DEPOSIT_USDT) {
+      toast.error(`Minimum deposit is ${MIN_DEPOSIT_USDT} USDT`);
+      return;
+    }
+
     if (!user) {
       toast.error('Please login to submit deposit');
       return;
@@ -228,7 +240,7 @@ const RedesignedDeposit = () => {
       
       // Deposit is in USDT — store both amountUsdt and amountInr
       const amountUsdt = parseFloat(parsedAmount.toFixed(4));
-      const amountInr = parseFloat((parsedAmount * 106).toFixed(2));
+      const amountInr = parseFloat((parsedAmount * DISPLAY_RATE).toFixed(2));
       
       const depositData = {
         amountUsdt: amountUsdt,
@@ -451,21 +463,36 @@ const RedesignedDeposit = () => {
                   {/* Amount */}
                   <div>
                     <label className="block text-slate-300 mb-2 text-sm font-medium">Amount (USDT)</label>
+                    {/* Minimum deposit notice */}
+                    <div className="flex items-center gap-1.5 mb-2 text-xs bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 rounded-lg px-3 py-1.5 w-fit" data-testid="deposit-min-notice">
+                      <AlertTriangle size={13} />
+                      <span>Minimum deposit: {MIN_DEPOSIT_USDT} USDT</span>
+                    </div>
                     <input
                       type="number"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
+                      onWheel={(e) => e.target.blur()}
                       placeholder="Enter USDT amount"
-                      min="1"
+                      min={MIN_DEPOSIT_USDT}
                       step="0.01"
                       required
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                      className={`w-full bg-slate-950 border rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-1 transition-all ${
+                        amountBelowMin
+                          ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                          : 'border-slate-800 focus:border-blue-500 focus:ring-blue-500'
+                      }`}
                       style={{ fontFamily: 'JetBrains Mono, monospace' }}
                       data-testid="deposit-amount-input"
                     />
-                    {amount && parseFloat(amount) > 0 && (
+                    {amountBelowMin && (
+                      <p className="text-red-400 text-xs mt-1.5 flex items-center gap-1" data-testid="deposit-min-error">
+                        <AlertTriangle size={12} /> Minimum deposit is {MIN_DEPOSIT_USDT} USDT
+                      </p>
+                    )}
+                    {amount && parseFloat(amount) > 0 && !amountBelowMin && (
                       <p className="text-slate-500 text-xs mt-1">
-                        ≈ ₹{Math.floor(parseFloat(amount) * 106).toLocaleString('en-IN')} INR
+                        ≈ ₹{Math.floor(parseFloat(amount) * DISPLAY_RATE).toLocaleString('en-IN')} INR
                       </p>
                     )}
                   </div>
@@ -519,9 +546,9 @@ const RedesignedDeposit = () => {
 
                   <button
                     type="submit"
-                    disabled={!amount || !txid || !screenshotFile || submitting}
+                    disabled={!amount || !txid || !screenshotFile || submitting || !amountValid}
                     className={`w-full py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all ${
-                      amount && txid && screenshotFile && !submitting
+                      amount && txid && screenshotFile && !submitting && amountValid
                         ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:shadow-2xl hover:shadow-green-500/20 cursor-pointer'
                         : 'bg-slate-700 text-slate-400 opacity-50 cursor-not-allowed'
                     }`}

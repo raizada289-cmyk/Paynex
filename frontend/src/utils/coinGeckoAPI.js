@@ -48,7 +48,7 @@ export const fetchCryptoPrices = async () => {
       BTC: { symbol: 'BTC', name: 'Bitcoin', price: 6200000, change: 2.4 },
       ETH: { symbol: 'ETH', name: 'Ethereum', price: 320000, change: 1.8 },
       TRX: { symbol: 'TRX', name: 'Tron', price: 10.5, change: 0.5 },
-      USDT: { symbol: 'USDT', name: 'Tether', price: 106, change: 0 }
+      USDT: { symbol: 'USDT', name: 'Tether', price: 115, change: 0 }
     };
   }
 };

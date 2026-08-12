@@ -1,32 +1,70 @@
 // Currency conversion utilities for Paynex
-// Fixed rate: ₹106 = 1 USDT
+// Method-based USDT -> INR rates
+//   UPI  : ₹115 per USDT
+//   IMPS : ₹115 per USDT
+//   CDM  : ₹112 per USDT
 
-const INR_TO_USDT_RATE = 106;
+// Central rate source — update here to change rates everywhere
+export const RATES = {
+  UPI: 115,
+  IMPS: 115,
+  CDM: 112,
+};
+
+// Base/display rate used for generic USDT displays (matches UPI/IMPS)
+export const DISPLAY_RATE = RATES.UPI;
+
+// Backward-compatible single rate constant (base rate)
+const INR_TO_USDT_RATE = DISPLAY_RATE;
 
 /**
- * Convert INR to USDT
- * @param {number} inr - Amount in INR
- * @returns {number} - Amount in USDT
+ * Get the INR/USDT rate for a given method (defaults to base rate).
+ * @param {string} method - 'UPI' | 'IMPS' | 'CDM'
+ * @returns {number}
  */
-export const inrToUsdt = (inr) => {
-  if (!inr || isNaN(inr)) return 0;
-  return parseFloat((inr / INR_TO_USDT_RATE).toFixed(2));
+export const getRate = (method) => {
+  if (!method) return DISPLAY_RATE;
+  return RATES[String(method).toUpperCase()] || DISPLAY_RATE;
 };
 
 /**
- * Convert USDT to INR
+ * Minimum withdrawal amounts (in INR) per method.
+ */
+export const WITHDRAWAL_MIN_INR = {
+  UPI: 1060,
+  IMPS: 31800,
+  CDM: 53000,
+};
+
+/**
+ * Minimum deposit amount (in USDT).
+ */
+export const MIN_DEPOSIT_USDT = 10;
+
+/**
+ * Convert INR to USDT using the method's rate.
+ * @param {number} inr - Amount in INR
+ * @param {string} [method] - payment method (defaults to base rate)
+ * @returns {number} - Amount in USDT
+ */
+export const inrToUsdt = (inr, method) => {
+  if (!inr || isNaN(inr)) return 0;
+  return parseFloat((inr / getRate(method)).toFixed(2));
+};
+
+/**
+ * Convert USDT to INR using the method's rate.
  * @param {number} usdt - Amount in USDT
+ * @param {string} [method] - payment method (defaults to base rate)
  * @returns {number} - Amount in INR
  */
-export const usdtToInr = (usdt) => {
+export const usdtToInr = (usdt, method) => {
   if (!usdt || isNaN(usdt)) return 0;
-  return parseFloat((usdt * INR_TO_USDT_RATE).toFixed(2));
+  return parseFloat((usdt * getRate(method)).toFixed(2));
 };
 
 /**
  * Format USDT amount for display
- * @param {number} usdt - Amount in USDT
- * @returns {string} - Formatted string
  */
 export const formatUsdt = (usdt) => {
   if (!usdt || isNaN(usdt)) return '0 USDT';
@@ -35,8 +73,6 @@ export const formatUsdt = (usdt) => {
 
 /**
  * Format INR amount for display
- * @param {number} inr - Amount in INR
- * @returns {string} - Formatted string
  */
 export const formatInr = (inr) => {
   if (!inr || isNaN(inr)) return '₹0';
@@ -45,13 +81,11 @@ export const formatInr = (inr) => {
 
 /**
  * Format both INR and USDT for display
- * @param {number} inr - Amount in INR
- * @returns {object} - { inr: string, usdt: string }
  */
-export const formatBoth = (inr) => {
+export const formatBoth = (inr, method) => {
   return {
     inr: formatInr(inr),
-    usdt: formatUsdt(inrToUsdt(inr))
+    usdt: formatUsdt(inrToUsdt(inr, method)),
   };
 };
 

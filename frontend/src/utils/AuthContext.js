@@ -3,6 +3,7 @@ import { getUser as getStoredUser, saveUser as storeUser, clearUser as clearStor
 import { auth } from '../lib/firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { ensureUserProfile } from '../services/firebaseService';
+import { initPushNotifications } from '../utils/notifications';
 
 const AuthContext = createContext(null);
 
@@ -28,6 +29,8 @@ export const AuthProvider = ({ children }) => {
             };
             storeUser(userData);
             setUser(userData);
+            // Best-effort push notification registration (no-op if not configured)
+            initPushNotifications(fbUser.uid);
           }
         } catch (error) {
           console.error('Error fetching user data:', error);

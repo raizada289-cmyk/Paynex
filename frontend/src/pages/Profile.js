@@ -6,6 +6,8 @@ import { listenToUserDeposits, listenToUserWithdrawals, listenToUserBalance, get
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import TransactionModal from '../components/TransactionModal';
+import { formatTxnDate } from '../utils/formatDate';
+import { DISPLAY_RATE } from '../utils/currency';
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -106,11 +108,7 @@ const Profile = () => {
     reader.readAsDataURL(file);
   };
 
-  const formatDateTime = (dateString) => {
-    return new Date(dateString).toLocaleString('en-IN', {
-      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-    });
-  };
+  const formatDateTime = (txn) => formatTxnDate(txn);
 
   const handleTransactionClick = (transaction, type) => {
     setSelectedTransaction(transaction);
@@ -118,14 +116,28 @@ const Profile = () => {
     setIsModalOpen(true);
   };
 
+  const STATUS_LABELS = {
+    pending: 'Pending',
+    approved: 'Approved',
+    rejected: 'Rejected',
+    completed: 'Completed',
+    processing: 'Processing',
+  };
+
+  const getStatusLabel = (status) => {
+    if (!status) return 'Pending';
+    return STATUS_LABELS[String(status).toLowerCase()] || status;
+  };
+
   const getStatusBadge = (status) => {
     const map = {
-      Completed: 'text-green-400 bg-green-500/20',
-      Processing: 'text-blue-400 bg-blue-500/20',
-      Pending: 'text-yellow-400 bg-yellow-500/20',
-      Rejected: 'text-red-400 bg-red-500/20'
+      approved: 'text-green-400 bg-green-500/20',
+      completed: 'text-green-400 bg-green-500/20',
+      processing: 'text-blue-400 bg-blue-500/20',
+      pending: 'text-yellow-400 bg-yellow-500/20',
+      rejected: 'text-red-400 bg-red-500/20',
     };
-    return map[status] || 'text-slate-400 bg-slate-500/20';
+    return map[String(status || '').toLowerCase()] || 'text-yellow-400 bg-yellow-500/20';
   };
 
   const handleAddAccount = async (e) => {
@@ -205,7 +217,7 @@ const Profile = () => {
                 {balance.toFixed(2)} USDT
               </p>
               <p className="text-blue-200 text-sm mb-4" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-                ≈ ₹{(balance * 106).toLocaleString('en-IN')}
+                ≈ ₹{(balance * DISPLAY_RATE).toLocaleString('en-IN')}
               </p>
               <div className="border-t border-blue-400/30 pt-3">
                 <p className="text-blue-200 text-xs mb-1">Referral Rewards</p>
@@ -351,14 +363,14 @@ const Profile = () => {
                           {d.amount} USDT
                           {d.inrAmount && <span className="text-slate-500 text-xs ml-1.5">≈ ₹{d.inrAmount.toLocaleString('en-IN')}</span>}
                         </span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getStatusBadge(d.status)}`}>{d.status}</span>
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getStatusBadge(d.status)}`}>{getStatusLabel(d.status)}</span>
                       </div>
                       {d.networkName && (
                         <p className="text-slate-500 text-xs mb-1">{d.networkName}</p>
                       )}
                       <div className="flex justify-between items-center">
                         <p className="text-slate-600 text-xs truncate mr-2" style={{ fontFamily: 'JetBrains Mono, monospace' }}>TxID: {d.txid || d.id}</p>
-                        <p className="text-slate-600 text-xs flex-shrink-0">{formatDateTime(d.timestamp)}</p>
+                        <p className="text-slate-600 text-xs flex-shrink-0">{formatDateTime(d)}</p>
                       </div>
                     </div>
                   ))}
@@ -380,11 +392,11 @@ const Profile = () => {
                     <div key={w.id} onClick={() => handleTransactionClick(w, 'withdrawal')} className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 cursor-pointer hover:border-green-500/40 transition-colors" data-testid={`withdrawal-item-${w.id}`}>
                       <div className="flex justify-between items-start mb-1.5">
                         <span className="text-white font-semibold text-sm" style={{ fontFamily: 'JetBrains Mono, monospace' }}>₹{(w.amount || 0).toLocaleString('en-IN')}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getStatusBadge(w.status)}`}>{w.status}</span>
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getStatusBadge(w.status)}`}>{getStatusLabel(w.status)}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className={`text-xs px-2 py-0.5 rounded ${w.method === 'UPI' ? 'bg-blue-500/20 text-blue-400' : w.method === 'IMPS' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-purple-500/20 text-purple-400'}`}>{w.method}</span>
-                        <p className="text-slate-600 text-xs">{formatDateTime(w.timestamp)}</p>
+                        <p className="text-slate-600 text-xs">{formatDateTime(w)}</p>
                       </div>
                     </div>
                   ))}

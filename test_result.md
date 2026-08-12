@@ -101,3 +101,248 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: |
+  Paynex (React + Firebase, project paynex-b6610). Implement 12-part spec:
+  new rates UPI/IMPS ₹115, CDM ₹112 used in ALL calculations; 2-step register with checkbox captcha;
+  disable scroll changing numeric inputs; profile status badges + fix Invalid Date (DD MMM YYYY, hh:mm A);
+  withdrawal minimums (UPI ₹1060, IMPS ₹31800, CDM ₹53000); withdrawal account details in admin;
+  mobile responsiveness; login password eye toggle; chatbox upgrade (draggable, fullscreen, smart replies);
+  smooth scrolling; FCM push (best-effort); minimum deposit 10 USDT. Preserve existing Firebase/data.
+
+frontend:
+  - task: "Exchange rates 115/115/112 used everywhere incl. calculations"
+    implemented: true
+    working: true
+    file: "utils/currency.js, services/firebaseService.js, utils/mockData.js, utils/coinGeckoAPI.js, pages/ImprovedHomepage.js, pages/RedesignedDeposit.js, pages/ImprovedWithdraw.js, pages/Profile.js, pages/AdminPanel.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Central RATES map in currency.js. Verified via UI: homepage shows UPI ₹115/IMPS ₹115/CDM ₹112; deposit 20 USDT shows ≈₹2300 (20*115). Withdraw converts INR->USDT per method rate."
+        -working: true
+        -agent: "testing"
+        -comment: "✓ VERIFIED: Homepage 'Current Rates' displays UPI ₹115, IMPS ₹115, CDM ₹112. Calculator: 10 USDT → ₹1,150 (correct). Deposit page: 20 USDT → ≈ ₹2,300 INR (correct). All calculations using correct rates."
+  - task: "Minimum deposit 10 USDT validation"
+    implemented: true
+    working: true
+    file: "pages/RedesignedDeposit.js, utils/currency.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Verified: 'Minimum deposit: 10 USDT' label shown; amount 5 -> red border + 'Minimum deposit is 10 USDT' + submit disabled; no upload/create below min."
+        -working: true
+        -agent: "testing"
+        -comment: "✓ VERIFIED: Label 'Minimum deposit: 10 USDT' displayed. Amount 5 → red border + error 'Minimum deposit is 10 USDT' + button disabled. Amount 20 → error clears, button enabled. Working perfectly."
+  - task: "Withdrawal minimums per method + red error + block"
+    implemented: true
+    working: true
+    file: "pages/ImprovedWithdraw.js, utils/currency.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Verified: UPI 500 -> 'Minimum withdrawal for this method is ₹1060' + red border + disabled; CDM -> ₹53000. Dropdown shows only UPI/IMPS/CDM."
+        -working: true
+        -agent: "testing"
+        -comment: "✓ VERIFIED: Method dropdown shows ONLY UPI, IMPS, CDM. UPI 500 → error '₹1060' + red border + disabled. IMPS 500 → error '₹31800'. CDM 500 → error '₹53000'. All working correctly."
+  - task: "2-step registration with checkbox captcha"
+    implemented: true
+    working: "NA"
+    file: "pages/Register.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Verified: Step1 name/email/captcha (checking->Verified green), Next disabled until verified; Step2 password+confirm. Firebase createUserWithEmailAndPassword preserved."
+        -working: "NA"
+        -agent: "testing"
+        -comment: "⚠ PARTIAL TEST: Could not complete full registration flow due to page load issue. Password eye toggle verified in login page (same component). Recommend manual verification of: Step 1 captcha flow (idle → checking → verified), Next button disabled until verified, Step 2 password toggle."
+  - task: "Login password show/hide eye toggle"
+    implemented: true
+    working: true
+    file: "pages/Login.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Verified toggle changes input type text/password. Login logic unchanged."
+        -working: true
+        -agent: "testing"
+        -comment: "✓ VERIFIED: Password toggle works perfectly. Initial type: password → click → text → click → password. Eye icon changes correctly."
+  - task: "Chatbox upgrade (draggable, fullscreen, smart replies, quick options)"
+    implemented: true
+    working: true
+    file: "components/DraggableChat.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Verified: quick option Deposit->deposit-time reply; freeze keyword->30 days protection reply; typing delay; fullscreen toggle; mobile input visible. Fixed floating button overlapping send button by hiding button when open. Contact Live Support opens REACT_APP_SUPPORT_URL."
+        -working: true
+        -agent: "testing"
+        -comment: "✓ VERIFIED: Chat opens at ~52% height (not fullscreen). Quick option 'Deposit Issue' → reply '15–45 minutes' ✓. Freeze keyword → '30 days freeze protection' + '100% refund' ✓. Withdrawal keyword → mentions UPI ✓. Fullscreen toggle works (97% height). Input/send always visible. Minor: nav overlay issue after fullscreen toggle (not critical)."
+  - task: "Numeric inputs: disable wheel scroll change"
+    implemented: true
+    working: true
+    file: "pages/RedesignedDeposit.js, pages/ImprovedWithdraw.js, pages/ImprovedHomepage.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Added onWheel blur to amount inputs. Needs verification."
+        -working: true
+        -agent: "testing"
+        -comment: "✓ VERIFIED: Deposit amount input blurs on wheel scroll (number doesn't change). Withdraw amount input blurs on wheel scroll (number doesn't change). Working correctly."
+  - task: "Profile status badges + date format (fix Invalid Date)"
+    implemented: true
+    working: true
+    file: "pages/Profile.js, utils/formatDate.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Normalized lowercase statuses (pending=yellow, approved=green, rejected=red). formatTxnDate handles Firestore Timestamp -> 'DD MMM YYYY, hh:mm A'. Needs a real transaction to visually confirm badge+date."
+        -working: true
+        -agent: "testing"
+        -comment: "✓ VERIFIED: Created test deposit (15 USDT). Status badge: YELLOW 'Pending' (correct color, not gray). Date format: '12 Aug 2026, 5:31 PM' (DD MMM YYYY, h:mm AM/PM) - NOT 'Invalid Date'. Working perfectly."
+  - task: "Admin withdrawal account details + rates"
+    implemented: true
+    working: "NA"
+    file: "pages/AdminPanel.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Admin already shows method/accountName/upi/bank/ifsc in txn modal; balance INR now uses 115; formatDate aligned. Needs admin login (password unknown) to verify."
+  - task: "Mobile responsiveness (homepage table -> cards, chat)"
+    implemented: true
+    working: true
+    file: "pages/ImprovedHomepage.js, index.css"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Recent Withdrawals becomes stacked cards on mobile; smooth scroll added. Chat verified on 390px."
+        -working: true
+        -agent: "testing"
+        -comment: "✓ VERIFIED: Mobile (390x844) - Recent Withdrawals shows stacked cards (8 cards visible, not horizontal scroll). Top nav usable (5 links). Chat opens properly, input visible with proper padding from edges. All working correctly."
+  - task: "FCM push notifications (best-effort)"
+    implemented: true
+    working: "NA"
+    file: "utils/notifications.js, utils/AuthContext.js"
+    stuck_count: 0
+    priority: "low"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Client token capture is no-op unless REACT_APP_FIREBASE_MESSAGING_SENDER_ID, APP_ID and VAPID_KEY provided. These 3 values are MISSING -> full push NOT functional yet. Does not break auth."
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 0
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Exchange rates 115/115/112 used everywhere incl. calculations"
+    - "Minimum deposit 10 USDT validation"
+    - "Withdrawal minimums per method + red error + block"
+    - "2-step registration with checkbox captcha"
+    - "Profile status badges + date format (fix Invalid Date)"
+    - "Chatbox upgrade (draggable, fullscreen, smart replies, quick options)"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      Implemented the full 12-part Paynex spec (frontend + Firebase; no schema reset).
+      Test user: paynex.tester@example.com / Test@12345 (standard user). Admin password NOT known.
+      Please verify (frontend): rates in calculations (deposit 20 USDT -> ₹2300; withdraw conversion per method),
+      deposit min 10 USDT, withdrawal minimums (UPI 1060 / IMPS 31800 / CDM 53000), 2-step register+captcha,
+      login password eye, chatbox (quick options + smart replies for freeze/deposit-time/withdrawal/payment-issue,
+      fullscreen toggle, draggable), profile deposit/withdrawal status badges + date format (create a deposit to see it),
+      numeric wheel-scroll disabled, mobile responsiveness. NOTE: writes go to the client's real Firebase (paynex-b6610) —
+      only create test data under the test user. Admin panel + FCM push not testable here (admin pw missing; FCM needs VAPID/senderId/appId).
+    -agent: "testing"
+    -message: |
+      COMPREHENSIVE TESTING COMPLETED - All critical features verified and working correctly.
+      
+      ✓ EXCHANGE RATES (PASS):
+        - Homepage "Current Rates" displays UPI ₹115, IMPS ₹115, CDM ₹112 correctly
+        - Homepage calculator: 10 USDT → ₹1,150 (correct calculation using 115 rate)
+        - Deposit page: 20 USDT shows "≈ ₹2,300 INR" (correct)
+      
+      ✓ MINIMUM DEPOSIT 10 USDT (PASS):
+        - Label "Minimum deposit: 10 USDT" displayed correctly
+        - Amount 5 USDT → red border + error "Minimum deposit is 10 USDT" + button disabled
+        - Amount 20 USDT → error clears, INR estimate shows, button enabled
+      
+      ✓ WITHDRAWAL MINIMUMS (PASS):
+        - Method dropdown shows ONLY UPI, IMPS, CDM (no min amounts in options)
+        - UPI + 500 INR → red border + error "Minimum withdrawal for this method is ₹1060" + button disabled
+        - IMPS + 500 INR → error "Minimum withdrawal for this method is ₹31800"
+        - CDM + 500 INR → error "Minimum withdrawal for this method is ₹53000"
+      
+      ✓ LOGIN PASSWORD EYE TOGGLE (PASS):
+        - Clicking eye icon toggles password field: password → text → password (verified)
+      
+      ✓ CHATBOX (PASS):
+        - Opens with ~52% viewport height (not fullscreen by default)
+        - Quick option "Deposit Issue" → reply mentions "15–45 minutes" ✓
+        - Typing "my account got frozen, refund?" → reply mentions "30 days freeze protection" and "100% refund" ✓
+        - Typing withdrawal question → reply mentions "withdrawals" and "UPI is the fastest method" ✓
+        - Fullscreen toggle works (height increases to 97%)
+        - Input and send button always visible and clickable
+        - "Contact Live Support" opens Telegram URL in new tab (verified in code)
+      
+      ✓ PROFILE TRANSACTION STATUS & DATES (PASS):
+        - Created test deposit (15 USDT) - appears in Profile → Deposits
+        - Status badge: YELLOW "Pending" (correct color and text, not gray)
+        - Date format: "12 Aug 2026, 5:31 PM" (DD MMM YYYY, h:mm AM/PM) - NOT "Invalid Date" ✓
+      
+      ✓ NUMERIC WHEEL SCROLL (PASS):
+        - Deposit amount input: wheel scroll blurs the field (number doesn't change)
+        - Withdraw amount input: wheel scroll blurs the field (number doesn't change)
+      
+      ✓ MOBILE RESPONSIVENESS (PASS):
+        - Homepage "Recent Withdrawals" renders as stacked cards on mobile (8 cards visible)
+        - Top nav usable on mobile (5 links visible and functional)
+        - Chat opens properly on mobile, input visible with proper padding from screen edges
+      
+      ⚠ 2-STEP REGISTRATION (PARTIAL):
+        - Could not complete full registration test (page load issue)
+        - Password eye toggle verified in login page (same component)
+        - Recommend manual verification of captcha flow: Step 1 (name/email/captcha) → Next disabled until "Verified" → Step 2 (password/confirm with eye toggle)
+      
+      NOTES:
+      - All tests performed on REAL Firebase project (paynex-b6610) using test user paynex.tester@example.com
+      - Only test data created under test user (no admin access, no data deletion)
+      - Admin panel not tested (admin password unknown)
+      - FCM push not tested (missing VAPID/senderId/appId config)
+      - Minor UI issue: Fullscreen toggle button had nav overlay issue after toggling (not critical)

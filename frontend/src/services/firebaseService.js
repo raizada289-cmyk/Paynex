@@ -245,7 +245,7 @@ export const updateBalance = async (uid, amountUsdt, type = 'set', reason = '') 
     await logAdminAction('balance_update', {
       targetUid: uid,
       amountUsdt: rounded,
-      amountInr: parseFloat((rounded * 106).toFixed(2)),
+      amountInr: parseFloat((rounded * 115).toFixed(2)),
       type,
       reason,
       timestamp: new Date().toISOString()
@@ -267,7 +267,7 @@ export const getUserBalance = async (uid) => {
         success: true, 
         balance: usdt,
         balanceUsdt: usdt,
-        balanceInr: parseFloat((usdt * 106).toFixed(2))
+        balanceInr: parseFloat((usdt * 115).toFixed(2))
       };
     }
     return { success: false, error: 'User not found' };
@@ -296,7 +296,7 @@ export const createDeposit = async (uid, depositData) => {
       uid,
       ...depositData,
       amountUsdt: parseFloat(amt.toFixed(4)),
-      amountInr: parseFloat((amt * 106).toFixed(2)),
+      amountInr: parseFloat((amt * 115).toFixed(2)),
       status: 'pending',
       createdAt: serverTimestamp(),
       processedAt: null,

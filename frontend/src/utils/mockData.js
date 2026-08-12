@@ -42,9 +42,9 @@ export const cryptoRates = [
   { symbol: 'BTC', price: 6200000, change: 2.4 },
   { symbol: 'ETH', price: 320000, change: 1.8 },
   { symbol: 'TRX', price: 10.5, change: 0.5 },
-  { symbol: 'USDT', price: 106, change: 0 },
-  { symbol: 'VIP', price: 107, change: 0 },
-  { symbol: 'CDM', price: 103, change: 0 },
+  { symbol: 'USDT', price: 115, change: 0 },
+  { symbol: 'IMPS', price: 115, change: 0 },
+  { symbol: 'CDM', price: 112, change: 0 },
   { symbol: 'BNB', price: 45000, change: -0.3 },
   { symbol: 'XRP', price: 85, change: 3.2 },
   { symbol: 'ADA', price: 52, change: 1.5 },
@@ -85,7 +85,7 @@ export const features = [
 
 // Rate cards
 export const rateCards = [
-  { type: 'Standard Rate (UPI)', rate: 106, badge: 'Most Popular' },
-  { type: 'VIP Rate', rate: 107, badge: 'Best Rate' },
-  { type: 'CDM Rate', rate: 103, badge: null }
+  { type: 'UPI Rate', rate: 115, badge: 'Most Popular' },
+  { type: 'IMPS Rate', rate: 115, badge: 'Fast' },
+  { type: 'CDM Rate', rate: 112, badge: null }
 ];

@@ -12,6 +12,7 @@ import {
   approveDeposit, rejectDeposit, approveWithdrawal, rejectWithdrawal,
   updateBalance, updateUserStatus, getAdminLogs
 } from '../services/firebaseService';
+import { formatTxnDate } from '../utils/formatDate';
 
 const ADMIN_EMAIL = process.env.REACT_APP_ADMIN_EMAIL;
 
@@ -362,14 +363,8 @@ const AdminPanel = () => {
   // Format timestamp
   const formatDate = (timestamp) => {
     if (!timestamp) return 'N/A';
-    try {
-      if (timestamp.toDate) {
-        return timestamp.toDate().toLocaleString();
-      }
-      return new Date(timestamp).toLocaleString();
-    } catch {
-      return 'N/A';
-    }
+    const formatted = formatTxnDate(timestamp);
+    return formatted === '\u2014' ? 'N/A' : formatted;
   };
 
   if (loading) {
@@ -511,7 +506,7 @@ const AdminPanel = () => {
                       <td className="py-3 px-4">
                         <div>
                           <span className="text-green-400 font-semibold">{(u.balanceUsdt || 0).toFixed(2)} USDT</span>
-                          <p className="text-slate-500 text-xs">≈ ₹{((u.balanceUsdt || 0) * 106).toLocaleString('en-IN')}</p>
+                          <p className="text-slate-500 text-xs">≈ ₹{((u.balanceUsdt || 0) * 115).toLocaleString('en-IN')}</p>
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -750,7 +745,7 @@ const AdminPanel = () => {
                   <div>
                     <p className="text-slate-400 text-sm">Balance</p>
                     <p className="text-green-400 font-bold text-xl">{(selectedUser.balanceUsdt || 0).toFixed(2)} USDT</p>
-                    <p className="text-slate-500 text-sm">≈ ₹{((selectedUser.balanceUsdt || 0) * 106).toLocaleString('en-IN')}</p>
+                    <p className="text-slate-500 text-sm">≈ ₹{((selectedUser.balanceUsdt || 0) * 115).toLocaleString('en-IN')}</p>
                   </div>
                   <div>
                     <p className="text-slate-400 text-sm">Total Deposits</p>
@@ -999,7 +994,7 @@ const AdminPanel = () => {
                   <p className="text-slate-400 text-sm">User</p>
                   <p className="text-white font-medium">{balanceModal.email}</p>
                   <p className="text-green-400 text-lg font-bold mt-1">Current Balance: {(balanceModal.balanceUsdt || 0).toFixed(2)} USDT</p>
-                  <p className="text-slate-500 text-sm">≈ ₹{((balanceModal.balanceUsdt || 0) * 106).toLocaleString('en-IN')}</p>
+                  <p className="text-slate-500 text-sm">≈ ₹{((balanceModal.balanceUsdt || 0) * 115).toLocaleString('en-IN')}</p>
                 </div>
 
                 <div>
