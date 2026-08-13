@@ -48,6 +48,24 @@ export const NotificationProvider = ({ children }) => {
 
   const [notifications, setNotifications] = useState([]); // history, newest first
   const [banners, setBanners] = useState([]);             // transient
+  const [prefs, setPrefs] = useState(() => {
+    try {
+      return { chimeMuted: false, bannersEnabled: true, ...(JSON.parse(localStorage.getItem('paynex_notif_prefs') || '{}')) };
+    } catch (e) {
+      return { chimeMuted: false, bannersEnabled: true };
+    }
+  });
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+
+  const setPref = useCallback((key, val) => {
+    setPrefs((prev) => {
+      const next = { ...prev, [key]: val };
+      try { localStorage.setItem('paynex_notif_prefs', JSON.stringify(next)); } catch (e) { /* ignore */ }
+      return next;
+    });
+  }, []);
+
   const seenRef = useRef({});
   const bannerId = useRef(0);
 
@@ -87,18 +105,23 @@ export const NotificationProvider = ({ children }) => {
   }, []);
 
   const notify = useCallback((payload) => {
-    // transient banner
-    bannerId.current += 1;
-    const bId = bannerId.current;
-    setBanners((prev) => [...prev, { ...payload, id: bId }]);
-    setTimeout(() => dismissBanner(bId), AUTO_DISMISS_MS);
+    const p = prefsRef.current;
+    // transient banner (respects preference)
+    if (p.bannersEnabled) {
+      bannerId.current += 1;
+      const bId = bannerId.current;
+      setBanners((prev) => [...prev, { ...payload, id: bId }]);
+      setTimeout(() => dismissBanner(bId), AUTO_DISMISS_MS);
+    }
 
-    // history entry
+    // history entry (always recorded)
     const entry = {
       id: payload.key,
       type: payload.type,
       title: payload.title,
       message: payload.message,
+      txnType: payload.txnType || null,
+      txnId: payload.txnId || null,
       createdAt: new Date().toISOString(),
       read: false,
     };
@@ -108,7 +131,7 @@ export const NotificationProvider = ({ children }) => {
       return next;
     });
 
-    playChime();
+    if (!p.chimeMuted) playChime();
   }, [dismissBanner, persistHistory]);
 
   // Watch deposits & withdrawals for status transitions
@@ -138,6 +161,8 @@ export const NotificationProvider = ({ children }) => {
             type: approved ? 'success' : 'error',
             title: 'Transaction Update',
             message: `Your ${noun} of ${amountText} has been ${approved ? 'approved' : 'rejected'}`,
+            txnType: kind === 'dep' ? 'deposit' : 'withdrawal',
+            txnId: d.id,
           });
           seenRef.current[key] = status;
           changed = true;
@@ -179,6 +204,8 @@ export const NotificationProvider = ({ children }) => {
     dismissBanner,
     markAllRead,
     clearAll,
+    prefs,
+    setPref,
   };
 
   return (

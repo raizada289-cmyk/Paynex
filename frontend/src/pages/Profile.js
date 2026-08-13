@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { User, Mail, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Trash2, Plus, Camera, Link2, Users, X, Send, MessageCircle } from 'lucide-react';
 import { listenToUserDeposits, listenToUserWithdrawals, listenToUserBalance, getUserAccounts, addUserAccount, deleteUserAccount } from '../services/firebaseService';
 import { useAuth } from '../utils/AuthContext';
@@ -11,6 +11,7 @@ import { DISPLAY_RATE } from '../utils/currency';
 
 const Profile = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, updateUser, refreshUser } = useAuth();
   const toast = useToast();
   const fileInputRef = useRef(null);
@@ -23,6 +24,21 @@ const Profile = () => {
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [transactionType, setTransactionType] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [focusId, setFocusId] = useState(null);
+
+  // Deep-link focus: /profile?focus=deposit-<id> or withdrawal-<id>
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const focus = params.get('focus');
+    if (!focus) return;
+    setFocusId(focus);
+    const el = document.getElementById(`txn-${focus}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    const t = setTimeout(() => setFocusId(null), 3500);
+    return () => clearTimeout(t);
+  }, [location.search, deposits, withdrawals]);
 
   // Referral stats (UI only - static display)
   const referralStats = { totalReferrals: 0, totalRewards: 0 };
@@ -357,7 +373,7 @@ const Profile = () => {
               ) : (
                 <div className="space-y-2">
                   {deposits.slice(0, 10).map(d => (
-                    <div key={d.id} onClick={() => handleTransactionClick(d, 'deposit')} className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 cursor-pointer hover:border-blue-500/40 transition-colors" data-testid={`deposit-item-${d.id}`}>
+                    <div key={d.id} id={`txn-deposit-${d.id}`} onClick={() => handleTransactionClick(d, 'deposit')} className={`bg-slate-950 border rounded-xl p-3.5 cursor-pointer hover:border-blue-500/40 transition-all ${focusId === `deposit-${d.id}` ? 'border-blue-500 ring-2 ring-blue-500/50' : 'border-slate-800'}`} data-testid={`deposit-item-${d.id}`}>
                       <div className="flex justify-between items-start mb-1.5">
                         <span className="text-white font-semibold text-sm" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
                           {d.amount} USDT
@@ -389,7 +405,7 @@ const Profile = () => {
               ) : (
                 <div className="space-y-2">
                   {withdrawals.slice(0, 10).map(w => (
-                    <div key={w.id} onClick={() => handleTransactionClick(w, 'withdrawal')} className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 cursor-pointer hover:border-green-500/40 transition-colors" data-testid={`withdrawal-item-${w.id}`}>
+                    <div key={w.id} id={`txn-withdrawal-${w.id}`} onClick={() => handleTransactionClick(w, 'withdrawal')} className={`bg-slate-950 border rounded-xl p-3.5 cursor-pointer hover:border-green-500/40 transition-all ${focusId === `withdrawal-${w.id}` ? 'border-green-500 ring-2 ring-green-500/50' : 'border-slate-800'}`} data-testid={`withdrawal-item-${w.id}`}>
                       <div className="flex justify-between items-start mb-1.5">
                         <span className="text-white font-semibold text-sm" style={{ fontFamily: 'JetBrains Mono, monospace' }}>₹{(w.amount || 0).toLocaleString('en-IN')}</span>
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getStatusBadge(w.status)}`}>{getStatusLabel(w.status)}</span>

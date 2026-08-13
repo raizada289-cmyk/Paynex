@@ -775,3 +775,51 @@ export const listenToUserBalance = (uid, callback) => {
     console.error('Balance listener error:', error);
   });
 };
+
+
+// ─── Admin Broadcast / Announcements ─────────────────
+// Requires firestore.rules to allow: read if signed-in, write if admin,
+// on the "broadcasts" collection. Fails gracefully if not yet published.
+export const createBroadcast = async (uid, message) => {
+  try {
+    const broadcastsRef = collection(db, 'broadcasts');
+    const docRef = await addDoc(broadcastsRef, {
+      message,
+      active: true,
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+    });
+    return { success: true, id: docRef.id };
+  } catch (error) {
+    console.error('createBroadcast error:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const stopBroadcasts = async () => {
+  try {
+    const broadcastsRef = collection(db, 'broadcasts');
+    const q = query(broadcastsRef, where('active', '==', true));
+    const snap = await getDocs(q);
+    await Promise.all(snap.docs.map((d) => updateDoc(doc(db, 'broadcasts', d.id), { active: false })));
+    return { success: true };
+  } catch (error) {
+    console.error('stopBroadcasts error:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+// Listen to the newest active broadcast. Returns unsubscribe fn.
+export const listenToActiveBroadcast = (callback) => {
+  const broadcastsRef = collection(db, 'broadcasts');
+  const q = query(broadcastsRef, where('active', '==', true));
+  return onSnapshot(q, (snapshot) => {
+    const items = snapshot.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    callback(items[0] || null);
+  }, (error) => {
+    console.error('Broadcast listener error (rules may need publishing):', error);
+    callback(null);
+  });
+};
