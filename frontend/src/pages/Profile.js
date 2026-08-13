@@ -43,7 +43,7 @@ const Profile = () => {
   // Referral stats (UI only - static display)
   const referralStats = { totalReferrals: 0, totalRewards: 0 };
   const referralCode = user?.userId || 'PAYNEX001';
-  const referralLink = `${window.location.origin}/register?ref=${referralCode}`;
+  const referralLink = `https://paynex.cfd/register?ref=${referralCode}`;
 
   const [accounts, setAccounts] = useState([]);
   const [showAddAccount, setShowAddAccount] = useState(false);
@@ -251,7 +251,7 @@ const Profile = () => {
                 </div>
                 <div>
                   <h3 className="text-white font-semibold text-sm">Referral Program</h3>
-                  <p className="text-slate-500 text-xs">Earn 5% of friend's first deposit</p>
+                  <p className="text-slate-500 text-xs">Earn 25% of friend's first deposit</p>
                 </div>
               </div>
 
@@ -284,7 +284,7 @@ const Profile = () => {
                   Invite Friends
                 </button>
               </div>
-              <p className="text-slate-600 text-xs text-center mt-3">Share your link — earn 5% of their first deposit</p>
+              <p className="text-slate-600 text-xs text-center mt-3">Share your link — earn 25% of their first deposit</p>
             </div>
           </div>
 
@@ -436,7 +436,7 @@ const Profile = () => {
                       <Users className="text-blue-400" size={26} />
                     </div>
                     <h3 className="text-white font-bold text-lg" data-testid="invite-modal-title">Invite Friends & Earn</h3>
-                    <p className="text-slate-400 text-sm mt-1">Share your link and earn 5% on their first deposit.</p>
+                    <p className="text-slate-400 text-sm mt-1">Share your link and earn 25% on their first deposit.</p>
                   </div>
 
                   <div className="mb-5">

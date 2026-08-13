@@ -1,7 +1,7 @@
 import { getBalance, saveBalance } from './storage';
 
 const REFERRAL_STORAGE_KEY = 'paynex_referrals';
-const REFERRAL_REWARD_PERCENT = 5;
+const REFERRAL_REWARD_PERCENT = 25;
 
 export const getReferrals = () => {
   const referrals = localStorage.getItem(REFERRAL_STORAGE_KEY);
@@ -27,7 +27,7 @@ export const registerUserInDirectory = (user) => {
   }
 };
 
-// Award referral: 5% of first deposit INR amount
+// Award referral: 25% of first deposit INR amount
 export const addReferral = (referrerUserId, newUserEmail, firstDepositINR) => {
   const referrals = getReferrals();
   const rewardAmount = Math.floor(firstDepositINR * REFERRAL_REWARD_PERCENT / 100);
