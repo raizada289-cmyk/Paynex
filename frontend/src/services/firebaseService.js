@@ -303,6 +303,32 @@ export const createDeposit = async (uid, depositData) => {
       processedBy: null
     };
     const docRef = await addDoc(depositsRef, deposit);
+
+    // Best-effort: if this user was referred, mark their referral as deposit-pending (real-time for referrer)
+    try {
+      const relRef = doc(db, 'referrals', uid);
+      const relSnap = await getDoc(relRef);
+      if (relSnap.exists()) {
+        const rel = relSnap.data();
+        const patch = {
+          status: 'deposit_pending',
+          pendingDepositInr: deposit.amountInr,
+          pendingDepositUsdt: deposit.amountUsdt,
+          hasSubmittedDeposit: true,
+          lastActivityAt: serverTimestamp(),
+        };
+        if (!rel.firstDepositAt) {
+          patch.firstDepositAt = serverTimestamp();
+          patch.firstDepositInr = deposit.amountInr;
+          patch.firstDepositUsdt = deposit.amountUsdt;
+          patch.firstDepositStatus = 'pending';
+        }
+        await updateDoc(relRef, patch);
+      }
+    } catch (refErr) {
+      console.warn('referral pending update skipped:', refErr.message);
+    }
+
     return { success: true, id: docRef.id };
   } catch (error) {
     console.error('Create deposit error:', error);
@@ -459,30 +485,94 @@ export const approveDeposit = async (depositId, adminUid) => {
       return { success: false, error: 'Deposit already processed' };
     }
     
-    // Use transaction to ensure atomicity
+    // Use transaction to ensure atomicity (deposit credit + referral commission)
     await runTransaction(db, async (transaction) => {
       const userRef = doc(db, 'users', depositData.uid);
       const userSnap = await transaction.get(userRef);
-      
       if (!userSnap.exists()) {
         throw new Error('User not found');
       }
-      
-      // Update deposit status
+
+      // ---- Referral READS (must happen before any writes) ----
+      const relRef = doc(db, 'referrals', depositData.uid);
+      const relSnap = await transaction.get(relRef);
+      let doCommission = false, referrerRef = null, relData = null, referrerUid = null;
+      const commissionRef = doc(db, 'referral_commissions', depositId);
+      if (relSnap.exists() && relSnap.data().referrerUid) {
+        relData = relSnap.data();
+        referrerUid = relData.referrerUid;
+        const commissionSnap = await transaction.get(commissionRef);
+        referrerRef = doc(db, 'users', referrerUid);
+        const referrerSnap = await transaction.get(referrerRef);
+        // Idempotent: only pay once per depositId, and only if referrer exists
+        if (!commissionSnap.exists() && referrerSnap.exists()) {
+          doCommission = true;
+        }
+      }
+
+      const amountUsdt = parseFloat((depositData.amountUsdt || 0).toFixed(4));
+      const amountInr = parseFloat((depositData.amountInr || (amountUsdt * 115)).toFixed(2));
+
+      // ---- WRITES ----
       transaction.update(depositRef, {
         status: 'approved',
         processedAt: serverTimestamp(),
         processedBy: adminUid
       });
-      
-      // Deposit is in USDT — get amountUsdt (primary field)
-      const amountUsdt = parseFloat((depositData.amountUsdt || 0).toFixed(4));
-      
-      // Increase user balanceUsdt only
       transaction.update(userRef, {
         balanceUsdt: increment(amountUsdt),
         totalDepositsUsdt: increment(amountUsdt)
       });
+
+      if (doCommission) {
+        const commissionUsdt = parseFloat((amountUsdt * REFERRAL_RATE).toFixed(4));
+        const commissionInr = parseFloat((amountInr * REFERRAL_RATE).toFixed(2));
+
+        // Credit referrer balance + earnings
+        transaction.update(referrerRef, {
+          balanceUsdt: increment(commissionUsdt),
+          totalReferralEarningsUsdt: increment(commissionUsdt),
+          totalReferralEarningsInr: increment(commissionInr),
+        });
+
+        // Commission record (docId == depositId => no duplicate for same deposit)
+        transaction.set(commissionRef, {
+          depositId,
+          referrerUid,
+          referrerUserId: relData.referrerUserId || '',
+          referredUid: depositData.uid,
+          referredUserId: relData.referredUserId || '',
+          referredName: relData.referredName || '',
+          depositAmountUsdt: amountUsdt,
+          depositAmountInr: amountInr,
+          commissionRate: 25,
+          commissionUsdt,
+          commissionInr,
+          depositStatus: 'approved',
+          createdAt: serverTimestamp(),
+        });
+
+        // Update referral relationship aggregates
+        const relPatch = {
+          status: 'referral_successful',
+          depositCount: increment(1),
+          totalApprovedUsdt: increment(amountUsdt),
+          totalApprovedInr: increment(amountInr),
+          totalCommissionUsdt: increment(commissionUsdt),
+          totalCommissionInr: increment(commissionInr),
+          pendingDepositInr: 0,
+          pendingDepositUsdt: 0,
+          lastActivityAt: serverTimestamp(),
+        };
+        if (relData.firstDepositStatus !== 'approved') {
+          relPatch.firstDepositStatus = 'approved';
+          if (!relData.firstDepositInr) {
+            relPatch.firstDepositInr = amountInr;
+            relPatch.firstDepositUsdt = amountUsdt;
+          }
+        }
+        transaction.update(relRef, relPatch);
+      }
     });
     
     // Log admin action
@@ -523,7 +613,25 @@ export const rejectDeposit = async (depositId, adminUid, reason = '') => {
       processedBy: adminUid,
       rejectionReason: reason
     });
-    
+
+    // Best-effort: clear pending state on referral record (no commission for rejected)
+    try {
+      const relRef = doc(db, 'referrals', depositData.uid);
+      const relSnap = await getDoc(relRef);
+      if (relSnap.exists()) {
+        const rel = relSnap.data();
+        await updateDoc(relRef, {
+          status: rel.depositCount > 0 ? 'referral_successful' : 'registration_complete',
+          pendingDepositInr: 0,
+          pendingDepositUsdt: 0,
+          firstDepositStatus: rel.firstDepositStatus === 'pending' ? 'rejected' : (rel.firstDepositStatus || null),
+          lastActivityAt: serverTimestamp(),
+        });
+      }
+    } catch (refErr) {
+      console.warn('referral reject update skipped:', refErr.message);
+    }
+
     // Log admin action
     await logAdminAction('reject_deposit', {
       depositId,
@@ -822,4 +930,123 @@ export const listenToActiveBroadcast = (callback) => {
     console.error('Broadcast listener error (rules may need publishing):', error);
     callback(null);
   });
+};
+
+
+// ============================================
+// REFERRAL SYSTEM (25% commission on EVERY approved deposit)
+// All writes are best-effort: if rules aren't published yet they fail
+// gracefully WITHOUT breaking signup/deposit.
+// ============================================
+
+const REFERRAL_RATE = 0.25; // 25%
+
+// Create the caller's own public referral-code mapping (code -> uid).
+export const createReferralCode = async (uid, userId) => {
+  try {
+    if (!uid || !userId) return { success: false };
+    const codeRef = doc(db, 'referral_codes', userId);
+    const existing = await getDoc(codeRef);
+    if (existing.exists()) return { success: true };
+    await setDoc(codeRef, { uid, userId });
+    return { success: true };
+  } catch (error) {
+    console.warn('createReferralCode (rules may need publishing):', error.message);
+    return { success: false, error: error.message };
+  }
+};
+
+// Resolve a referral code (userId like PX50499) to its owner {uid, userId}.
+export const resolveReferralCode = async (code) => {
+  try {
+    if (!code) return null;
+    const snap = await getDoc(doc(db, 'referral_codes', code));
+    return snap.exists() ? snap.data() : null;
+  } catch (error) {
+    console.warn('resolveReferralCode:', error.message);
+    return null;
+  }
+};
+
+// Called at signup: record the referrer->referred relationship (once).
+export const createReferralRelationship = async (referred, referrer) => {
+  try {
+    if (!referred?.uid || !referrer?.uid) return { success: false };
+    if (referred.uid === referrer.uid) return { success: false, error: 'self-referral' };
+    const relRef = doc(db, 'referrals', referred.uid);
+    const existing = await getDoc(relRef);
+    if (existing.exists()) return { success: true }; // already referred, immutable
+    await setDoc(relRef, {
+      referrerUid: referrer.uid,
+      referrerUserId: referrer.userId || '',
+      referredUid: referred.uid,
+      referredUserId: referred.userId || '',
+      referredName: referred.name || '',
+      status: 'registered',
+      hasSubmittedDeposit: false,
+      pendingDepositInr: 0,
+      pendingDepositUsdt: 0,
+      firstDepositAt: null,
+      firstDepositInr: 0,
+      firstDepositUsdt: 0,
+      firstDepositStatus: null,
+      depositCount: 0,
+      totalApprovedInr: 0,
+      totalApprovedUsdt: 0,
+      totalCommissionInr: 0,
+      totalCommissionUsdt: 0,
+      registeredAt: serverTimestamp(),
+      lastActivityAt: serverTimestamp(),
+    });
+    return { success: true };
+  } catch (error) {
+    console.warn('createReferralRelationship (rules may need publishing):', error.message);
+    return { success: false, error: error.message };
+  }
+};
+
+// Real-time list of people the given user referred.
+export const listenReferrals = (referrerUid, callback) => {
+  try {
+    const q = query(collection(db, 'referrals'), where('referrerUid', '==', referrerUid));
+    return onSnapshot(q, (snap) => {
+      const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.registeredAt?.toMillis?.() || 0) - (a.registeredAt?.toMillis?.() || 0));
+      callback(items);
+    }, (error) => { console.warn('listenReferrals (rules?):', error.message); callback([]); });
+  } catch (e) { callback([]); return () => {}; }
+};
+
+// Real-time commission history for the given referrer.
+export const listenReferralCommissions = (referrerUid, callback) => {
+  try {
+    const q = query(collection(db, 'referral_commissions'), where('referrerUid', '==', referrerUid));
+    return onSnapshot(q, (snap) => {
+      const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+      callback(items);
+    }, (error) => { console.warn('listenReferralCommissions (rules?):', error.message); callback([]); });
+  } catch (e) { callback([]); return () => {}; }
+};
+
+// Admin: all referral relationships (read-only view).
+export const getAllReferrals = async () => {
+  try {
+    const snap = await getDocs(query(collection(db, 'referrals'), limit(500)));
+    const referrals = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return { success: true, referrals };
+  } catch (error) {
+    return { success: false, error: error.message, referrals: [] };
+  }
+};
+
+// Admin: all commission records (read-only view).
+export const getAllCommissions = async () => {
+  try {
+    const snap = await getDocs(query(collection(db, 'referral_commissions'), limit(500)));
+    const commissions = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return { success: true, commissions };
+  } catch (error) {
+    return { success: false, error: error.message, commissions: [] };
+  }
 };

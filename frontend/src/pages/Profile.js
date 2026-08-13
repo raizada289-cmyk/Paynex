@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { User, Mail, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Trash2, Plus, Camera, Link2, Users, X, Send, MessageCircle } from 'lucide-react';
-import { listenToUserDeposits, listenToUserWithdrawals, listenToUserBalance, getUserAccounts, addUserAccount, deleteUserAccount } from '../services/firebaseService';
+import { User, Mail, Wallet, Copy, CheckCircle, Gift, ArrowDownToLine, ArrowUpFromLine, Trash2, Plus, Camera, Link2, Users, X, Send, MessageCircle, Clock, TrendingUp, Award } from 'lucide-react';
+import { listenToUserDeposits, listenToUserWithdrawals, listenToUserBalance, getUserAccounts, addUserAccount, deleteUserAccount, listenReferrals, listenReferralCommissions } from '../services/firebaseService';
 import { useAuth } from '../utils/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import TransactionModal from '../components/TransactionModal';
@@ -40,10 +40,33 @@ const Profile = () => {
     return () => clearTimeout(t);
   }, [location.search, deposits, withdrawals]);
 
-  // Referral stats (UI only - static display)
-  const referralStats = { totalReferrals: 0, totalRewards: 0 };
+  // Referral system — real-time from Firestore
+  const [referrals, setReferrals] = useState([]);
+  const [commissions, setCommissions] = useState([]);
   const referralCode = user?.userId || 'PAYNEX001';
   const referralLink = `https://paynex.cfd/register?ref=${referralCode}`;
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    const unsubR = listenReferrals(user.uid, setReferrals);
+    const unsubC = listenReferralCommissions(user.uid, setCommissions);
+    return () => { try { unsubR && unsubR(); } catch (e) { /* noop */ } try { unsubC && unsubC(); } catch (e) { /* noop */ } };
+  }, [user?.uid]);
+
+  const referralStats = {
+    totalReferrals: referrals.length,
+    registeredReferrals: referrals.length,
+    withDeposit: referrals.filter(r => (r.depositCount || 0) > 0).length,
+    pendingDeposit: referrals.filter(r => (r.pendingDepositInr || 0) > 0 || r.status === 'deposit_pending').length,
+    totalRewards: commissions.reduce((s, c) => s + (c.commissionInr || 0), 0),
+    totalVolume: referrals.reduce((s, r) => s + (r.totalApprovedInr || 0), 0),
+  };
+
+  const referralStatusLabel = (r) => {
+    if ((r.depositCount || 0) > 0) return { text: 'Referral Successful', cls: 'bg-green-500/15 text-green-400 border-green-500/30' };
+    if ((r.pendingDepositInr || 0) > 0 || r.status === 'deposit_pending') return { text: 'Deposit Pending', cls: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30' };
+    return { text: 'Registered', cls: 'bg-blue-500/15 text-blue-400 border-blue-500/30' };
+  };
 
   const [accounts, setAccounts] = useState([]);
   const [showAddAccount, setShowAddAccount] = useState(false);
@@ -284,8 +307,88 @@ const Profile = () => {
                   Invite Friends
                 </button>
               </div>
-              <p className="text-slate-600 text-xs text-center mt-3">Share your link — earn 25% of their first deposit</p>
+              <p className="text-slate-600 text-xs text-center mt-3">Share your link — earn 25% on every approved deposit</p>
             </div>
+          </div>
+
+          {/* ─── Referral Dashboard (real-time) ─── */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-8" data-testid="referral-dashboard">
+            <div className="flex items-center gap-3 mb-5">
+              <Users className="text-purple-400" size={20} />
+              <h3 className="text-white font-semibold">Referral Dashboard</h3>
+              <span className="ml-auto text-xs text-purple-300 bg-purple-500/15 border border-purple-500/30 px-2.5 py-1 rounded-full">25% on every approved deposit</span>
+            </div>
+
+            {/* Stat cards */}
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
+              {[
+                { label: 'Total Referrals', value: referralStats.totalReferrals, testid: 'stat-total-referrals' },
+                { label: 'Registered', value: referralStats.registeredReferrals, testid: 'stat-registered' },
+                { label: 'With Deposit', value: referralStats.withDeposit, testid: 'stat-with-deposit' },
+                { label: 'Pending Deposit', value: referralStats.pendingDeposit, testid: 'stat-pending' },
+                { label: 'Total Earnings', value: `₹${referralStats.totalRewards.toLocaleString('en-IN')}`, testid: 'stat-earnings', accent: true },
+                { label: 'Referral Volume', value: `₹${referralStats.totalVolume.toLocaleString('en-IN')}`, testid: 'stat-volume' },
+              ].map((s) => (
+                <div key={s.label} className={`bg-slate-950 border rounded-xl p-4 ${s.accent ? 'border-green-500/40' : 'border-slate-800'}`} data-testid={s.testid}>
+                  <p className="text-slate-500 text-xs mb-1">{s.label}</p>
+                  <p className={`font-bold ${s.accent ? 'text-green-400' : 'text-white'}`} style={{ fontFamily: 'JetBrains Mono, monospace' }}>{s.value}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Referred users list */}
+            <h4 className="text-slate-300 text-sm font-semibold mb-3 flex items-center gap-2"><User size={14} /> Referred Users</h4>
+            {referrals.length === 0 ? (
+              <p className="text-slate-500 text-center py-6 text-sm" data-testid="no-referrals">No referrals yet. Share your link to start earning 25% on every approved deposit.</p>
+            ) : (
+              <div className="space-y-2 mb-6">
+                {referrals.map((r) => {
+                  const st = referralStatusLabel(r);
+                  return (
+                    <div key={r.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4" data-testid={`referral-row-${r.referredUserId || r.id}`}>
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div className="min-w-0">
+                          <p className="text-white font-medium text-sm truncate">{r.referredName || 'Paynex User'} <span className="text-slate-500 text-xs">({r.referredUserId})</span></p>
+                          <p className="text-slate-500 text-xs mt-0.5">Joined {formatTxnDate(r.registeredAt) || '—'}</p>
+                        </div>
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${st.cls}`}>{st.text}</span>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3 text-xs">
+                        <div><p className="text-slate-500">First Deposit</p><p className="text-slate-300">{r.firstDepositInr ? `₹${r.firstDepositInr.toLocaleString('en-IN')}` : '—'} <span className="text-slate-600">{r.firstDepositStatus ? `(${r.firstDepositStatus})` : ''}</span></p></div>
+                        <div><p className="text-slate-500">Approved Deposits</p><p className="text-slate-300">{r.depositCount || 0}</p></div>
+                        <div><p className="text-slate-500">Approved Volume</p><p className="text-slate-300">₹{(r.totalApprovedInr || 0).toLocaleString('en-IN')}</p></div>
+                        <div><p className="text-slate-500">Commission Earned</p><p className="text-green-400 font-semibold">₹{(r.totalCommissionInr || 0).toLocaleString('en-IN')}</p></div>
+                      </div>
+                      {(r.pendingDepositInr || 0) > 0 && (
+                        <p className="text-yellow-400/80 text-xs mt-2 flex items-center gap-1"><Clock size={12} /> Pending deposit: ₹{r.pendingDepositInr.toLocaleString('en-IN')}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Commission history */}
+            <h4 className="text-slate-300 text-sm font-semibold mb-3 flex items-center gap-2"><Award size={14} /> Commission History</h4>
+            {commissions.length === 0 ? (
+              <p className="text-slate-500 text-center py-6 text-sm" data-testid="no-commissions">No commissions yet. You earn 25% each time a referred user completes an approved deposit.</p>
+            ) : (
+              <div className="space-y-2" data-testid="commission-history">
+                {commissions.map((c) => (
+                  <div key={c.id} className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-center justify-between gap-3 flex-wrap" data-testid={`commission-${c.id}`}>
+                    <div className="min-w-0">
+                      <p className="text-white text-sm font-medium truncate">{c.referredName || c.referredUserId}</p>
+                      <p className="text-slate-500 text-xs mt-0.5">Deposit ₹{(c.depositAmountInr || 0).toLocaleString('en-IN')} · 25% · {formatTxnDate(c.createdAt) || '—'}</p>
+                      <p className="text-slate-600 text-[10px] mt-0.5 truncate">Txn: {c.depositId}</p>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <p className="text-green-400 font-bold" style={{ fontFamily: 'JetBrains Mono, monospace' }}>+₹{(c.commissionInr || 0).toLocaleString('en-IN')}</p>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-green-500/15 text-green-400 border border-green-500/30">Approved</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Saved Accounts */}

@@ -165,6 +165,13 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // ── Admin Broadcasts / Announcements ────────────────
+    // Any signed-in user may read; only admin may create/stop broadcasts.
+    match /broadcasts/{broadcastId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
     // ── Deny everything else ────────────────────────────
     match /{document=**} {
       allow read, write: if false;

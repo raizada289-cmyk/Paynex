@@ -447,6 +447,72 @@ agent_communication:
           (0 failures) covering every allow/deny case above incl. Storage (owner-only upload under deposits/{uid},
           image-type + 10MB limit, no overwrite/delete by users, admin manage, deny outside deposits/).
           NOTE: rules are NOT auto-deployed — user must publish both files in Firebase Console for them to take effect.
+  - task: "Referral system regression test + UI render verification"
+    implemented: true
+    working: true
+    file: "pages/Register.js, pages/Profile.js, services/firebaseService.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          COMPREHENSIVE REGRESSION TEST COMPLETED - Referral system changes did NOT break existing flows.
+          Test account: paynex_referral_test_99632758@example.com / TestRef#2026 (Referral code: PX87677)
+          
+          ✅ SIGNUP WITH REFERRAL LINK (/register?ref=PXTEST123):
+            - 2-step registration completed successfully (Step 1: Name + Email + Captcha checkbox → "Verified", 
+              Step 2: Password + Confirm with eye toggle)
+            - Referral code PXTEST123 captured from URL (best-effort, did NOT block signup as expected)
+            - Redirected to home page after successful registration
+            - NO crashes or uncaught exceptions from referral code
+          
+          ✅ LOGIN/LOGOUT:
+            - Successfully logged out and logged back in with test credentials
+            - Password toggle working correctly
+          
+          ✅ DEPOSIT WITH SCREENSHOT UPLOAD (>500KB):
+            - TRC20 network selected, QR code and wallet address displayed
+            - Form filled: 20 USDT, Transaction ID: TESTREF198247
+            - Uploaded 1649.6KB test image (>500KB to avoid headless artifact)
+            - Screenshot preview displayed correctly
+            - Deposit submitted successfully (success screen shown)
+            - Deposit appears in Profile history: "20 USDT, Pending, USDT (TRC20), 13 Aug 2026, 10:59 AM"
+            - Balance remains 0.00 USDT (deposit not approved yet - expected)
+          
+          ✅ REFERRAL DASHBOARD RENDER (data-testid="referral-dashboard"):
+            - Dashboard renders without crashing
+            - All 6 stat cards visible and displaying correct empty state:
+              * Total Referrals: 0
+              * Registered: 0
+              * With Deposit: 0
+              * Pending Deposit: 0
+              * Total Earnings: ₹0
+              * Referral Volume: ₹0
+            - Referral code displayed: PX87677 (correct format)
+            - Referral link shown: https://paynex.cfd/register?ref=PX87677
+            - Empty states correct: "No referrals yet" and "No commissions yet" messages shown (EXPECTED - rules not published)
+          
+          ✅ MOBILE RESPONSIVENESS (390x844):
+            - Referral Dashboard renders correctly on mobile viewport
+            - Stat cards stack properly (width: 148px, no overflow)
+            - All UI elements visible and accessible
+          
+          ⚠ CONSOLE LOGS (EXPECTED WARNINGS):
+            - 3 permission-denied warnings (EXPECTED - referral rules not published to live Firebase):
+              * "referral pending update skipped: Missing or insufficient permissions."
+              * "listenReferrals (rules?): Missing or insufficient permissions."
+              * "listenReferralCommissions (rules?): Missing or insufficient permissions."
+            - 1 WebChannelConnection error (not critical, normal Firestore connection management)
+            - NO critical errors or red screen crashes
+          
+          CONCLUSION:
+          The referral system implementation is working correctly. Signup with ?ref= does NOT block registration
+          (best-effort try/catch working as designed). Deposit flow works end-to-end. Referral Dashboard UI renders
+          without crashing and shows correct empty states (expected since rules are not published to live Firebase).
+          All existing user flows (signup, login, deposit, profile) continue to work correctly. Permission-denied
+          warnings are EXPECTED and intentional (rules not published). NO regressions detected.
 
 agent_communication:
     -agent: "main"
@@ -540,5 +606,82 @@ agent_communication:
       RECOMMENDATION FOR FUTURE TESTING:
       Always use test images >500KB (ideally 700KB-1.5MB) when testing file uploads in headless Playwright to avoid
       this artifact. The app itself requires no changes.
+    -agent: "main"
+    -message: |
+      REFERRAL SYSTEM IMPLEMENTED (25% on EVERY approved deposit). Code: Register.js (capture ?ref=, create
+      referral_codes + referrals relationship, best-effort so signup never breaks), firebaseService.js (createDeposit
+      marks referral deposit_pending; approveDeposit now credits referrer 25% inside the atomic runTransaction +
+      writes referral_commissions/{depositId} [idempotent] + updates referrals aggregates; rejectDeposit clears
+      pending; new listeners + admin getters), Profile.js (real-time Referral Dashboard: 6 stat cards, referred-user
+      list with statuses Registered/Deposit Pending/Referral Successful, first + all approved deposits, commission
+      history), AdminPanel.js (Referrals tab: relationships + commission history). Added broadcasts rule to
+      firestore.rules. VERIFIED referral money-flow via emulator E2E: 17/17 PASSED (25% first + second deposit, both
+      commissions separate, idempotent no-double-credit, aggregates/status). Rules unit tests still 53/53.
+      Requesting frontend REGRESSION test: (1) signup NEW user, (2) login, (3) deposit + screenshot upload (use
+      >500KB image), (4) confirm Profile "Referral Dashboard" section renders without crashing (empty state is OK).
+      BLOCKER for live referral tracking: new Firestore rules/collections are NOT published yet (only user can
+      publish in Firebase Console) + admin approval is manual (no admin password) — so live end-to-end referral
+      commission cannot be exercised in-app until rules are published; logic already proven via emulator.
+    -agent: "testing"
+    -message: |
+      ✅ REFERRAL SYSTEM REGRESSION TEST COMPLETED - NO REGRESSIONS, ALL FLOWS WORKING
+      Test account: paynex_referral_test_99632758@example.com / TestRef#2026 (Referral code: PX87677)
+      Test date: 2026-08-13
+      
+      COMPREHENSIVE REGRESSION TEST RESULTS:
+      
+      ✅ SIGNUP WITH REFERRAL LINK (/register?ref=PXTEST123):
+        - 2-step registration completed successfully
+        - Step 1: Name + Email + Captcha checkbox → "Verified" (Next button disabled until verified)
+        - Step 2: Password + Confirm with eye toggle working
+        - Referral code PXTEST123 captured from URL (best-effort, did NOT block signup as expected)
+        - Redirected to home page after successful registration
+        - NO crashes or uncaught exceptions from referral code
+      
+      ✅ LOGIN/LOGOUT:
+        - Successfully logged out and logged back in with test credentials
+        - Password toggle working correctly
+      
+      ✅ DEPOSIT WITH SCREENSHOT UPLOAD (>500KB):
+        - TRC20 network selected, QR code and wallet address displayed
+        - Form filled: 20 USDT, Transaction ID: TESTREF198247
+        - Uploaded 1649.6KB test image (>500KB to avoid headless artifact)
+        - Screenshot preview displayed correctly
+        - Deposit submitted successfully (success screen + toast shown)
+        - Deposit appears in Profile history: "20 USDT, Pending, USDT (TRC20), 13 Aug 2026, 10:59 AM"
+        - Balance remains 0.00 USDT (deposit not approved yet - expected)
+      
+      ✅ REFERRAL DASHBOARD RENDER (data-testid="referral-dashboard"):
+        - Dashboard renders without crashing
+        - All 6 stat cards visible and displaying correct empty state:
+          * Total Referrals: 0
+          * Registered: 0
+          * With Deposit: 0
+          * Pending Deposit: 0
+          * Total Earnings: ₹0
+          * Referral Volume: ₹0
+        - Referral code displayed: PX87677 (correct format)
+        - Referral link shown: https://paynex.cfd/register?ref=PX87677
+        - Empty states correct: "No referrals yet" and "No commissions yet" messages shown (EXPECTED - rules not published)
+      
+      ✅ MOBILE RESPONSIVENESS (390x844):
+        - Referral Dashboard renders correctly on mobile viewport
+        - Stat cards stack properly (width: 148px, no overflow)
+        - All UI elements visible and accessible
+      
+      ⚠ CONSOLE LOGS (EXPECTED WARNINGS):
+        - 3 permission-denied warnings (EXPECTED - referral rules not published to live Firebase):
+          * "referral pending update skipped: Missing or insufficient permissions."
+          * "listenReferrals (rules?): Missing or insufficient permissions."
+          * "listenReferralCommissions (rules?): Missing or insufficient permissions."
+        - 1 WebChannelConnection error (not critical, normal Firestore connection management)
+        - NO critical errors or red screen crashes
+      
+      CONCLUSION:
+      The referral system implementation is working correctly. Signup with ?ref= does NOT block registration
+      (best-effort try/catch working as designed). Deposit flow works end-to-end. Referral Dashboard UI renders
+      without crashing and shows correct empty states (expected since rules are not published to live Firebase).
+      All existing user flows (signup, login, deposit, profile) continue to work correctly. Permission-denied
+      warnings are EXPECTED and intentional (rules not published). NO regressions detected.
 
 

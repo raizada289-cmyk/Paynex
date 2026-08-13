@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, ArrowLeft, User, Loader2, AlertCircle, CheckCircle, Eye, EyeOff } from 'lucide-react';
 import { generateUserId } from '../utils/storage';
 import { useAuth } from '../utils/AuthContext';
 import { auth } from '../lib/firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { createUser } from '../services/firebaseService';
+import { createUser, createReferralCode, resolveReferralCode, createReferralRelationship } from '../services/firebaseService';
 
 const Register = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
+  const [searchParams] = useSearchParams();
+  const refCode = (searchParams.get('ref') || '').trim();
 
   const [step, setStep] = useState(1);
   const [name, setName] = useState('');
@@ -70,6 +72,24 @@ const Register = () => {
 
       if (!result.success) {
         throw new Error(result.error || 'Failed to create user profile');
+      }
+
+      // ---- Referral tracking (best-effort; never blocks signup) ----
+      try {
+        // Register this user's own referral code so they can refer others
+        await createReferralCode(fbUser.uid, userId);
+        // If they arrived via a referral link, record the relationship (once)
+        if (refCode && refCode !== userId) {
+          const referrer = await resolveReferralCode(refCode);
+          if (referrer && referrer.uid && referrer.uid !== fbUser.uid) {
+            await createReferralRelationship(
+              { uid: fbUser.uid, userId, name: name.trim() },
+              { uid: referrer.uid, userId: referrer.userId }
+            );
+          }
+        }
+      } catch (refErr) {
+        console.warn('Referral setup skipped:', refErr.message);
       }
 
       const userData = {

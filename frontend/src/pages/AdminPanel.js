@@ -10,7 +10,7 @@ import {
 import { 
   getAllUsers, searchUsers, getAllDeposits, getAllWithdrawals,
   approveDeposit, rejectDeposit, approveWithdrawal, rejectWithdrawal,
-  updateBalance, updateUserStatus, getAdminLogs
+  updateBalance, updateUserStatus, getAdminLogs, getAllReferrals, getAllCommissions
 } from '../services/firebaseService';
 import { formatTxnDate } from '../utils/formatDate';
 
@@ -28,6 +28,8 @@ const AdminPanel = () => {
   const [deposits, setDeposits] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
   const [adminLogs, setAdminLogs] = useState([]);
+  const [referrals, setReferrals] = useState([]);
+  const [commissions, setCommissions] = useState([]);
   
   // UI states
   const [loading, setLoading] = useState(true);
@@ -81,7 +83,8 @@ const AdminPanel = () => {
         fetchUsers(),
         fetchDeposits(),
         fetchWithdrawals(),
-        fetchAdminLogs()
+        fetchAdminLogs(),
+        fetchReferralData()
       ]);
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -96,6 +99,12 @@ const AdminPanel = () => {
       setUsers(result.users);
       updateUserStats(result.users);
     }
+  };
+
+  const fetchReferralData = async () => {
+    const [r, c] = await Promise.all([getAllReferrals(), getAllCommissions()]);
+    if (r.success) setReferrals(r.referrals);
+    if (c.success) setCommissions(c.commissions);
   };
 
   const fetchDeposits = async () => {
@@ -444,7 +453,7 @@ const AdminPanel = () => {
 
         {/* Tabs */}
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-1 mb-6 flex gap-2">
-          {['users', 'deposits', 'withdrawals', 'logs'].map((tab) => (
+          {['users', 'deposits', 'withdrawals', 'referrals', 'logs'].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -670,6 +679,63 @@ const AdminPanel = () => {
             </div>
           </div>
         )}
+
+        {/* Referrals Tab */}
+        {activeTab === 'referrals' && (
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6" data-testid="admin-referrals-tab">
+            <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+              <Users className="text-purple-400" size={24} />
+              Referrals & Commissions
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+              <div className="bg-slate-950 border border-slate-800 rounded-xl p-4"><p className="text-slate-500 text-xs">Total Relationships</p><p className="text-white font-bold text-lg">{referrals.length}</p></div>
+              <div className="bg-slate-950 border border-slate-800 rounded-xl p-4"><p className="text-slate-500 text-xs">With Deposit</p><p className="text-white font-bold text-lg">{referrals.filter(r => (r.depositCount||0)>0).length}</p></div>
+              <div className="bg-slate-950 border border-slate-800 rounded-xl p-4"><p className="text-slate-500 text-xs">Commission Records</p><p className="text-white font-bold text-lg">{commissions.length}</p></div>
+              <div className="bg-slate-950 border border-green-500/40 rounded-xl p-4"><p className="text-slate-500 text-xs">Total Commission</p><p className="text-green-400 font-bold text-lg">₹{commissions.reduce((s,c)=>s+(c.commissionInr||0),0).toLocaleString('en-IN')}</p></div>
+            </div>
+
+            <h4 className="text-slate-300 text-sm font-semibold mb-3">Relationships</h4>
+            {referrals.length === 0 ? (
+              <p className="text-slate-500 text-center py-6 text-sm">No referral relationships yet.</p>
+            ) : (
+              <div className="overflow-x-auto mb-6">
+                <table className="w-full text-sm">
+                  <thead><tr className="text-slate-500 text-xs text-left border-b border-slate-800">
+                    <th className="py-2 pr-4">Referrer</th><th className="py-2 pr-4">Referred</th><th className="py-2 pr-4">Registered</th><th className="py-2 pr-4">Status</th><th className="py-2 pr-4">Approved Dep.</th><th className="py-2 pr-4">Approved ₹</th><th className="py-2 pr-4">Commission ₹</th>
+                  </tr></thead>
+                  <tbody>
+                    {referrals.map((r) => (
+                      <tr key={r.id} className="border-b border-slate-800/60 text-slate-300">
+                        <td className="py-2 pr-4">{r.referrerUserId || r.referrerUid?.slice(0,8)}</td>
+                        <td className="py-2 pr-4">{r.referredName || ''} <span className="text-slate-500">({r.referredUserId})</span></td>
+                        <td className="py-2 pr-4 text-slate-500">{formatTxnDate(r.registeredAt) || '—'}</td>
+                        <td className="py-2 pr-4">{r.status || 'registered'}</td>
+                        <td className="py-2 pr-4">{r.depositCount || 0}</td>
+                        <td className="py-2 pr-4">₹{(r.totalApprovedInr||0).toLocaleString('en-IN')}</td>
+                        <td className="py-2 pr-4 text-green-400">₹{(r.totalCommissionInr||0).toLocaleString('en-IN')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <h4 className="text-slate-300 text-sm font-semibold mb-3">Commission History</h4>
+            {commissions.length === 0 ? (
+              <p className="text-slate-500 text-center py-6 text-sm">No commissions yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {commissions.map((c) => (
+                  <div key={c.id} className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-3 flex-wrap text-sm">
+                    <div><p className="text-white">{c.referrerUserId} ← {c.referredName || c.referredUserId}</p><p className="text-slate-500 text-xs">Deposit ₹{(c.depositAmountInr||0).toLocaleString('en-IN')} · 25% · {formatTxnDate(c.createdAt) || '—'} · {c.depositId}</p></div>
+                    <p className="text-green-400 font-bold">+₹{(c.commissionInr||0).toLocaleString('en-IN')}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
 
         {/* Activity Logs Tab */}
         {activeTab === 'logs' && (
