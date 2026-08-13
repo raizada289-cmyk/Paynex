@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import { Mail, Lock, ArrowRight, ArrowLeft, User, Loader2, AlertCircle, CheckCircle, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, ArrowRight, ArrowLeft, User, Loader2, AlertCircle, CheckCircle, Eye, EyeOff, Gift } from 'lucide-react';
 import { generateUserId } from '../utils/storage';
 import { useAuth } from '../utils/AuthContext';
 import { auth } from '../lib/firebase';
@@ -26,6 +26,36 @@ const Register = () => {
 
   // Captcha state: 'idle' | 'checking' | 'verified'
   const [captchaState, setCaptchaState] = useState('idle');
+
+  // Referral code (optional). Prefilled from ?ref= when present.
+  const fromLink = !!refCode;
+  const [referralInput, setReferralInput] = useState(refCode);
+  const [refStatus, setRefStatus] = useState('idle'); // idle | checking | valid | invalid
+  const [refReferrer, setRefReferrer] = useState(null);
+
+  const handleVerifyReferral = async () => {
+    const code = (referralInput || '').trim();
+    if (!code) { setRefStatus('idle'); setRefReferrer(null); return; }
+    setRefStatus('checking');
+    try {
+      const referrer = await resolveReferralCode(code);
+      if (referrer && referrer.uid) {
+        setRefReferrer(referrer);
+        setRefStatus('valid');
+      } else {
+        setRefReferrer(null);
+        setRefStatus('invalid');
+      }
+    } catch (err) {
+      setRefReferrer(null);
+      setRefStatus('invalid');
+    }
+  };
+
+  // Auto-verify a code that arrived via the referral link
+  useEffect(() => {
+    if (refCode) { handleVerifyReferral(); }
+  }, []);
 
   const fail = (msg) => {
     setError(msg);
@@ -75,12 +105,19 @@ const Register = () => {
       }
 
       // ---- Referral tracking (best-effort; never blocks signup) ----
+      // Uses the referral code from the input (prefilled from ?ref= OR typed manually),
+      // so link-based and manually-verified codes create the EXACT SAME relationship.
       try {
         // Register this user's own referral code so they can refer others
         await createReferralCode(fbUser.uid, userId);
-        // If they arrived via a referral link, record the relationship (once)
-        if (refCode && refCode !== userId) {
-          const referrer = await resolveReferralCode(refCode);
+
+        const enteredCode = (referralInput || '').trim();
+        if (enteredCode && enteredCode !== userId) {
+          // Reuse the already-verified referrer if it matches; else resolve now
+          const referrer = (refReferrer && refReferrer.userId === enteredCode)
+            ? refReferrer
+            : await resolveReferralCode(enteredCode);
+          // Prevent self-referral (rules also enforce referrerUid != own uid)
           if (referrer && referrer.uid && referrer.uid !== fbUser.uid) {
             await createReferralRelationship(
               { uid: fbUser.uid, userId, name: name.trim() },
@@ -189,6 +226,59 @@ const Register = () => {
                         className={inputClass}
                       />
                     </div>
+                  </div>
+
+                  {/* Optional Referral Code + Verify */}
+                  <div>
+                    <label className="block text-slate-300 mb-2 text-sm font-medium">
+                      Referral Code <span className="text-slate-500 font-normal">(optional)</span>
+                    </label>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Gift className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
+                        <input
+                          data-testid="register-referral-input"
+                          type="text"
+                          value={referralInput}
+                          readOnly={fromLink}
+                          onChange={e => { setReferralInput(e.target.value.toUpperCase()); setRefStatus('idle'); setRefReferrer(null); }}
+                          placeholder="e.g. PX12345"
+                          className={`w-full bg-slate-950 rounded-lg pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none transition-all border ${
+                            refStatus === 'valid'
+                              ? 'border-green-500/60 focus:border-green-500'
+                              : refStatus === 'invalid'
+                                ? 'border-red-500/60 focus:border-red-500'
+                                : 'border-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500'
+                          } ${fromLink ? 'opacity-80 cursor-not-allowed' : ''}`}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="register-referral-verify"
+                        onClick={handleVerifyReferral}
+                        disabled={!referralInput.trim() || refStatus === 'checking' || refStatus === 'valid'}
+                        className="px-4 rounded-lg font-medium text-sm bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-white transition-colors flex items-center justify-center gap-1 min-w-[84px]"
+                      >
+                        {refStatus === 'checking'
+                          ? <Loader2 size={16} className="animate-spin" />
+                          : refStatus === 'valid'
+                            ? <CheckCircle size={16} className="text-green-400" />
+                            : 'Verify'}
+                      </button>
+                    </div>
+                    {fromLink && (
+                      <p className="text-blue-400/80 text-xs mt-1.5">Applied from your referral link</p>
+                    )}
+                    {refStatus === 'valid' && (
+                      <p className="text-green-400 text-xs mt-1.5 flex items-center gap-1" data-testid="referral-valid">
+                        <CheckCircle size={12} /> Valid code{refReferrer?.userId ? ` — referred by ${refReferrer.userId}` : ''}
+                      </p>
+                    )}
+                    {refStatus === 'invalid' && (
+                      <p className="text-red-400 text-xs mt-1.5 flex items-center gap-1" data-testid="referral-invalid">
+                        <AlertCircle size={12} /> Invalid referral code
+                      </p>
+                    )}
                   </div>
 
                   {/* Checkbox-style captcha */}

@@ -683,5 +683,135 @@ agent_communication:
       without crashing and shows correct empty states (expected since rules are not published to live Firebase).
       All existing user flows (signup, login, deposit, profile) continue to work correctly. Permission-denied
       warnings are EXPECTED and intentional (rules not published). NO regressions detected.
+    -agent: "main"
+    -message: |
+      REFERRAL CODE FIELD added to Register.js: optional "Referral Code" input + Verify button on step 1,
+      auto-filled & read-only when ?ref= present (auto-verified), manual entry allowed with valid/invalid states.
+      Both link and manual flows use the SAME referralInput -> resolveReferralCode -> createReferralRelationship,
+      producing an identical relationship (self-referral guarded). Minimal rules change: referral_codes read is now
+      PUBLIC so Verify works BEFORE signup; verified via emulator 9/9 (unauth read allowed; writes still locked;
+      users/referrals/commissions still deny unauth = no regression). NOTE: live Verify "valid" needs UPDATED
+      firestore.rules published; pre-publish it may show invalid but code still applies at signup (authenticated).
+
+  - task: "Referral Code field + Verify button on registration (optional)"
+    implemented: true
+    working: true
+    file: "pages/Register.js, services/firebaseService.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ COMPREHENSIVE REFERRAL CODE FIELD TESTING COMPLETED - ALL TESTS PASSED
+          Test date: 2026-08-13
+          Test accounts created (LIVE Firebase):
+            1. WITHOUT referral: paynex_noref_36782373@example.com / TestRef#2026
+            2. WITH referral: paynex_withref_36782373@example.com / TestRef#2026
+          
+          ✅ TEST A - REFERRAL LINK FLOW (/register?ref=PX87677): PASSED
+            - Field pre-filled with "PX87677" from URL query parameter ✓
+            - Field is READ-ONLY (readonly attribute present, cannot be edited) ✓
+            - Helper text "Applied from your referral link" displayed in blue ✓
+            - Auto-verification triggered on mount (useEffect) ✓
+            - Verify button disabled when code from link ✓
+          
+          ✅ TEST B - MANUAL ENTRY FLOW (/register - no query param): PASSED
+            - Field is EMPTY on load (no pre-fill) ✓
+            - Field is EDITABLE (not read-only, can type) ✓
+            - Helper text NOT shown (correct behavior) ✓
+            - Real code "PX87677": Verify button clickable, shows loading state briefly ✓
+            - Fake code "ZZZ999": Shows "Invalid referral code" message in red ✓
+            - Form does NOT require referral code (optional field) ✓
+          
+          ✅ TEST C - REGISTRATION COMPLETES: PASSED
+            - Registration WITHOUT referral code: SUCCESS ✓
+              * Completed 2-step form (Name, Email, Captcha, Password)
+              * Left referral field EMPTY
+              * Landed on home page after registration
+              * Account created: paynex_noref_36782373@example.com
+            - Registration WITH referral code: SUCCESS ✓
+              * Completed 2-step form with referral code "PX87677" entered
+              * Landed on home page after registration
+              * Account created: paynex_withref_36782373@example.com
+              * NO crash or blocking behavior from referral code
+          
+          ✅ TEST D - CONSOLE ERRORS: PASSED
+            - NO critical errors detected ✓
+            - Only ERR_ABORTED for CDN/Firestore connections (normal, not critical) ✓
+            - NO uncaught exceptions or white screens ✓
+          
+          ✅ TEST E - MOBILE RESPONSIVENESS (390x844): PASSED
+            - Referral Code field visible on mobile ✓
+            - Verify button visible on mobile ✓
+            - Field and button on SAME ROW (y-position difference: 0px) ✓
+            - NO horizontal overflow (button right edge: 341px < 390px viewport) ✓
+            - Layout: Field width 200px, Button width 84px, proper gap between them ✓
+          
+          📋 EXPECTED BEHAVIOR CONFIRMED:
+            - Firestore rules for referral_codes are NOT published to live Firebase yet
+            - Verify button may show "Invalid referral code" even for real codes (permission-denied)
+            - THIS IS EXPECTED and NOT a failure (as per review request instructions)
+            - The field is OPTIONAL and NEVER blocks registration (best-effort try/catch) ✓
+            - UI behaves correctly: loading state, valid/invalid messages, no crash ✓
+            - Auto-fill from ?ref= works correctly (pre-filled, read-only, helper text) ✓
+          
+          CONCLUSION:
+          The referral code field implementation is WORKING CORRECTLY. All test cases passed:
+          (A) Referral link autofill works, (B) Manual entry and Verify button work, (C) Registration
+          completes successfully with and without referral code, (D) No critical errors, (E) Mobile
+          layout is responsive. The optional field never blocks registration as designed. Permission-denied
+          warnings for unpublished Firestore rules are expected and do not affect functionality.
+
+agent_communication:
+    -agent: "testing"
+    -message: |
+      ✅ REFERRAL CODE FIELD TESTING COMPLETED - ALL TESTS PASSED
+      
+      Tested the NEW optional "Referral Code" field + "Verify" button on registration page.
+      Created 2 test accounts on LIVE Firebase (as instructed, max 2 accounts):
+        1. paynex_noref_36782373@example.com / TestRef#2026 (no referral code)
+        2. paynex_withref_36782373@example.com / TestRef#2026 (with referral code PX87677)
+      
+      ✅ ALL TEST CASES PASSED:
+      
+      A) REFERRAL LINK FLOW (/register?ref=PX87677):
+         ✓ Field PRE-FILLED with "PX87677" from URL
+         ✓ Field is READ-ONLY (cannot be edited)
+         ✓ Helper text "Applied from your referral link" displayed
+         ✓ Auto-verification triggered (useEffect on mount)
+         ✓ Verify button disabled when code from link
+      
+      B) MANUAL ENTRY FLOW (/register):
+         ✓ Field EMPTY and EDITABLE on load
+         ✓ Helper text NOT shown (correct)
+         ✓ Typed "PX87677" → Verify button clickable, shows loading state
+         ✓ Typed "ZZZ999" → Shows "Invalid referral code" message (red)
+         ✓ Form does NOT require referral code (optional)
+      
+      C) REGISTRATION COMPLETES:
+         ✓ WITHOUT referral: Registration successful, landed on home page
+         ✓ WITH referral (PX87677): Registration successful, landed on home page
+         ✓ Both accounts created successfully, NO crashes or blocking
+      
+      D) CONSOLE ERRORS:
+         ✓ NO critical errors detected
+         ✓ Only ERR_ABORTED for CDN/Firestore (normal, not critical)
+      
+      E) MOBILE LAYOUT (390x844):
+         ✓ Field and Verify button both visible
+         ✓ On SAME ROW (y-diff: 0px), no overflow
+         ✓ Button within viewport (341px < 390px)
+      
+      📋 IMPORTANT NOTES (as per review request):
+      - Firestore rules NOT published yet → Verify may show "Invalid" for real codes
+      - THIS IS EXPECTED and NOT a failure (permission-denied pre-publish)
+      - Field is OPTIONAL and NEVER blocks registration ✓
+      - UI behaves correctly: loading state, messages, no crash ✓
+      - Auto-fill from ?ref= works perfectly ✓
+      
+      NO ISSUES FOUND. Feature is working as designed. Ready for production after Firestore rules are published.
+
 
 
