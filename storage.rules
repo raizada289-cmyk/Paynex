@@ -1,0 +1,51 @@
+rules_version = '2';
+
+// ============================================================
+// PAYNEX FIREBASE STORAGE SECURITY RULES
+// Bucket: paynex-b6610.firebasestorage.app
+// Deploy in Firebase Console: Storage → Rules → Paste → Publish
+// ============================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'raizada289@gmail.com';
+    }
+
+    // Valid raster image, max 10 MB. (Excludes svg to avoid embedded-script risk.)
+    function isValidImage() {
+      return request.resource != null
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|jpg|webp|heic|heif)');
+    }
+
+    // ── Deposit screenshots: deposits/{uid}/... ─────────────
+    match /deposits/{uid}/{allPaths=**} {
+      // Read: the owner (their own uid) or admin only.
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+
+      // Admin can fully manage (overwrite / delete / read).
+      allow write: if isAdmin();
+
+      // Owner may ONLY create brand-new screenshot files under their own uid:
+      //   - request.resource != null  → not a delete
+      //   - resource == null          → not an overwrite of an existing file
+      //   - valid image + size limit
+      // This blocks users from overwriting or deleting any file (theirs or others').
+      allow write: if isSignedIn()
+        && request.auth.uid == uid
+        && resource == null
+        && isValidImage();
+    }
+
+    // ── Deny everything else by default ─────────────────────
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

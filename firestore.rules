@@ -1,6 +1,5 @@
 // ============================================================
 // PAYNEX FIRESTORE SECURITY RULES
-// ============================================================
 // Deploy in Firebase Console: Firestore → Rules → Paste → Publish
 // ============================================================
 
@@ -8,6 +7,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ── Helpers ─────────────────────────────────────────
     function isSignedIn() {
       return request.auth != null;
     }
@@ -20,65 +20,152 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email == 'raizada289@gmail.com';
     }
 
-    // ─── Users Collection ────────────────────────────────
+    // Server-controlled fields a normal user may NEVER modify on their own
+    // user document (balance, totals, role/admin, referral relationship & earnings).
+    function touchesProtectedUserFields() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny([
+          'balanceUsdt', 'totalDepositsUsdt', 'totalWithdrawalsUsdt',
+          'totalReferralEarningsUsdt', 'totalReferralEarningsInr',
+          'isActive', 'isBanned', 'isAdmin', 'role',
+          'referredBy', 'referredByCode',
+          'uid', 'userId', 'createdAt'
+        ]);
+    }
+
+    // ── Users Collection ────────────────────────────────
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
+
+      // A user may create only their OWN profile document.
       allow create: if isOwner(userId);
-      allow update: if isOwner(userId)
-        && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['balanceUsdt', 'totalDepositsUsdt', 'totalWithdrawalsUsdt',
-                     'isActive', 'isBanned', 'isAdmin']);
+
+      // Owner may update their profile but NOT any protected/financial field.
+      allow update: if isOwner(userId) && !touchesProtectedUserFields();
+      // Admin may update anything (balances, status, referral earnings, etc.).
       allow update: if isAdmin();
+
       allow delete: if false;
 
-      // ─── User's Withdrawal Accounts (subcollection) ────
+      // User's saved withdrawal accounts (subcollection)
       match /accounts/{accountId} {
-        allow read, write: if isOwner(userId);
-        allow read: if isAdmin();
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if isOwner(userId);
       }
     }
 
-    // ─── Deposits Collection ─────────────────────────────
+    // ── Deposits Collection ─────────────────────────────
     match /deposits/{depositId} {
-      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-      allow read: if isAdmin();
+      allow read: if (isSignedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+
+      // Authenticated user creates their own deposit; must start as 'pending'.
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.amountUsdt is number
         && request.resource.data.amountUsdt > 0;
+
+      // Only admin can change status (approve/reject) — source of truth.
       allow update: if isAdmin();
       allow delete: if false;
     }
 
-    // ─── Withdrawals Collection ──────────────────────────
+    // ── Withdrawals Collection ──────────────────────────
     match /withdrawals/{withdrawalId} {
-      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-      allow read: if isAdmin();
+      allow read: if (isSignedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.amountUsdt is number
         && request.resource.data.amountUsdt > 0;
+
       allow update: if isAdmin();
       allow delete: if false;
     }
 
-    // ─── Admin Logs ──────────────────────────────────────
+    // ── Admin Logs ──────────────────────────────────────
+    // Only admin may read or write logs. Normal users cannot create/update/delete.
     match /admin_logs/{logId} {
       allow read, write: if isAdmin();
     }
 
-    // ─── User Accounts (withdrawal/payment accounts) ─────
+    // ── User Accounts (payment/withdrawal accounts) ─────
     match /user_accounts/{accountId} {
-      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-      allow read: if isAdmin();
+      allow read: if (isSignedIn() && resource.data.uid == request.auth.uid) || isAdmin();
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
       allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
       allow update: if isAdmin();
     }
 
-    // ─── Deny everything else ────────────────────────────
+    // ════════════════════════════════════════════════════
+    // REFERRAL SYSTEM COLLECTIONS
+    // ════════════════════════════════════════════════════
+
+    // Public (signed-in) lookup: referral code -> referrer uid.
+    // Stores only non-sensitive fields (uid, userId). Immutable once created.
+    match /referral_codes/{code} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'userId']);
+      allow update, delete: if false;
+    }
+
+    // Referrer -> referred-user relationship. docId == referred user's uid
+    // (guarantees a referred user can belong to exactly ONE referrer).
+    match /referrals/{referredUid} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (
+              resource.data.referrerUid == request.auth.uid ||
+              resource.data.referredUid == request.auth.uid
+           ));
+
+      // The REFERRED user creates their own relationship, exactly once.
+      // Self-referral is blocked; initial financial totals must be zero;
+      // status must start as 'registered'.
+      allow create: if isSignedIn()
+        && referredUid == request.auth.uid
+        && request.resource.data.referredUid == request.auth.uid
+        && request.resource.data.referrerUid is string
+        && request.resource.data.referrerUid != request.auth.uid
+        && request.resource.data.status == 'registered'
+        && request.resource.data.totalCommissionUsdt == 0
+        && request.resource.data.totalCommissionInr == 0
+        && request.resource.data.totalApprovedUsdt == 0
+        && request.resource.data.totalApprovedInr == 0
+        && request.resource.data.depositCount == 0;
+
+      // Admin (approval flow) may update anything — commission/aggregates/status.
+      allow update: if isAdmin();
+
+      // The referred user may update ONLY their pending-deposit / progress display
+      // fields, and can never touch the referrer link or any financial totals.
+      allow update: if isSignedIn()
+        && request.auth.uid == referredUid
+        && request.resource.data.referrerUid == resource.data.referrerUid
+        && request.resource.data.referredUid == resource.data.referredUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'status', 'pendingDepositInr', 'pendingDepositUsdt',
+             'hasSubmittedDeposit', 'firstDepositAt', 'firstDepositInr',
+             'firstDepositUsdt', 'firstDepositStatus', 'lastActivityAt'
+           ]);
+
+      allow delete: if false;
+    }
+
+    // Commission records — one per approved deposit (docId == depositId).
+    // Created ONLY by admin approval; users can read only their own.
+    match /referral_commissions/{depositId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (
+              resource.data.referrerUid == request.auth.uid ||
+              resource.data.referredUid == request.auth.uid
+           ));
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ── Deny everything else ────────────────────────────
     match /{document=**} {
       allow read, write: if false;
     }

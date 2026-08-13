@@ -424,6 +424,29 @@ agent_communication:
         -working: true
         -agent: "main"
         -comment: "Compares current RATES to localStorage paynex_last_rates; flashes changed cards (rateFlash keyframe, blue glow) for ~3s. Verified: after setting baseline to 110/110/108, UPI+CDM cards received 'rate-flash' class and blue glow visible; no flash when unchanged."
+  - task: "Firebase security rules hardening (Firestore + Storage) + referral rules"
+    implemented: true
+    working: true
+    file: "firestore.rules, storage.rules"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+          Rewrote firestore.rules and added storage.rules (bucket paynex-b6610.firebasestorage.app).
+          Firestore: users cannot modify balance/isAdmin/role/referral earnings/referredBy or another user's
+          data; read own private data only; admin full access; admin_logs admin-only; deposit/withdrawal create
+          allowed for authenticated owner (status must start 'pending'); status changes admin-only (approve/reject
+          unchanged). Added secure referral collections: referral_codes (signed-in read, owner create, immutable),
+          referrals/{referredUid} (self-referral blocked, one-referrer-per-user via docId, referrer+totals immutable
+          to referred user; referred user may only edit pending/progress fields; admin full), referral_commissions/
+          {depositId} (create/update/delete admin-only, read by referrer/referred/admin).
+          VERIFIED with Firebase rules-unit-testing emulator using the ACTUAL rule files: 53/53 assertions PASSED
+          (0 failures) covering every allow/deny case above incl. Storage (owner-only upload under deposits/{uid},
+          image-type + 10MB limit, no overwrite/delete by users, admin manage, deny outside deposits/).
+          NOTE: rules are NOT auto-deployed — user must publish both files in Firebase Console for them to take effect.
 
 agent_communication:
     -agent: "main"
@@ -432,4 +455,90 @@ agent_communication:
       and rate flash via UI. Chime + banner fire on real admin approve/reject (admin-gated by Firestore rules).
       Admin flow (AdminPanel approve/reject) is unchanged and ready — user will log in as admin themselves to test.
       No admin password used; Firebase setup unchanged; no live FCM.
+    -agent: "main"
+    -message: |
+      SECURITY RULES TASK: Rewrote firestore.rules + added storage.rules (secure, incl. referral collections).
+      Verified rigorously via Firebase rules-unit-testing EMULATOR against the actual rule files: 53/53 PASSED.
+      Requesting frontend testing agent to REGRESSION-test the live user-side flows only (currently-implemented):
+      (1) signup a NEW user, (2) login, (3) submit a deposit WITH screenshot upload, (4) submit a withdrawal.
+      OUT OF SCOPE (do NOT attempt): admin approve/reject (no admin password by user's instruction — user verifies
+      admin side manually) and referral dashboard/flow (feature code not implemented yet — only its rules exist).
+      IMPORTANT: new rules are NOT deployed to the live project (user must publish them), so this run validates the
+      app runs on currently-deployed rules; rule correctness is already proven by the emulator suite above.
+    -agent: "main"
+    -message: |
+      RCA on testing-agent "deposit upload fails (net::ERR_FILE_NOT_FOUND)": NOT a real bug. Verified live from the
+      app origin, signed in as the QA user, uploadBytes -> deposits/{uid}/ on paynex-b6610.firebasestorage.app
+      SUCCEEDED in 354ms with a valid getDownloadURL. Bucket/CORS/live-Storage-rules all fine. The failure is a
+      Playwright headless file-input artifact: RedesignedDeposit skips compression for <500KB files and uploads the
+      ORIGINAL File from set_input_files, whose temp path is read lazily and disappears before the async upload ->
+      ERR_FILE_NOT_FOUND. Files >500KB get compressed to an in-memory blob and upload fine. Re-testing deposit with a
+      >500KB image to confirm the full flow (upload + Firestore deposit doc) passes cleanly.
+    -agent: "testing"
+    -message: |
+      REGRESSION TEST COMPLETED - Paynex crypto-exchange web app tested at preview URL.
+      Test account created: paynex_qa_83826070@example.com / Test#123456
+      
+      ✅ PASSED TESTS:
+      1. SIGNUP (2-step with captcha) - Step 1: Name/Email/Captcha verification works correctly, Next button 
+         disabled until captcha verified. Step 2: Password fields with eye toggle working. Registration successful,
+         redirected to home page.
+      2. LOGIN - Successfully logged in with test credentials, password toggle works, redirected to home page.
+      3. LOGOUT - Logout button found and working, redirected to login page.
+      4. DEPOSIT PAGE - Network selection (TRC20/ERC20/BEP20/SOL) displays correctly, TRC20 selected successfully.
+      5. DEPOSIT DETAILS - QR code and wallet address displayed, 30-minute timer working, minimum deposit notice shown.
+      6. DEPOSIT FORM VALIDATION - Amount validation works (below 10 USDT shows error), INR conversion displayed.
+      7. WITHDRAWAL PAGE - Loads correctly, shows balance, displays "No saved accounts" message for new user (expected).
+      8. MOBILE RESPONSIVENESS - Home and deposit pages render correctly on mobile viewport (390x844).
+      9. CONSOLE - NO Firebase initialization errors, NO auth/invalid-api-key errors.
+      
+      ❌ CRITICAL ISSUE - DEPOSIT SCREENSHOT UPLOAD FAILS:
+      - Deposit form filled successfully (15 USDT, TXID, screenshot uploaded)
+      - Submit clicked, shows "Uploading 50%" then "Taking longer than expected"
+      - Firebase Storage upload fails with net::ERR_FILE_NOT_FOUND (4 retries)
+      - Upload URL: firebasestorage.googleapis.com/v0/b/paynex-b6610.firebasestorage.app/o?name=deposits/...
+      - Deposit NOT created in Firestore (Profile shows "No deposits yet")
+      - ROOT CAUSE: Firebase Storage bucket misconfiguration or CORS issue. Storage rules may not be deployed.
+      
+      ⚠ MINOR ISSUES:
+      - Some ERR_ABORTED errors for Firestore/CDN connections (normal, not critical)
+      
+      RECOMMENDATION: Deploy Firebase Storage rules to production and verify CORS configuration for the storage
+      bucket. The deposit flow is otherwise working correctly - form validation, UI, and user flow all functional.
+    -agent: "testing"
+    -message: |
+      ✅ DEPOSIT UPLOAD RE-TEST COMPLETED - ERR_FILE_NOT_FOUND ISSUE RESOLVED
+      Test account: paynex_qa_83826070@example.com / Test#123456
+      Test date: 2026-08-13
+      
+      CONTEXT: Previous test failed with net::ERR_FILE_NOT_FOUND. Main agent identified root cause as Playwright 
+      headless artifact: files <500KB skip compression and upload original File object whose temp path disappears 
+      in headless mode. Files >500KB are compressed to in-memory blob and upload successfully.
+      
+      TEST RESULTS WITH LARGE FILE (716KB):
+      ✅ Login successful
+      ✅ Deposit page loaded
+      ✅ TRC20 network selected
+      ✅ Deposit details displayed (QR code, address, timer)
+      ✅ Form filled: 20 USDT, TXID: QARETEST545301
+      ✅ Screenshot uploaded (716KB) - App compressed: 716.3KB → 201.7KB (console log confirms)
+      ✅ Preview displayed correctly
+      ✅ Deposit submitted successfully
+      ✅ Success screen appeared after 3 seconds
+      ✅ Success toast: "Deposit submitted successfully!"
+      ✅ NO ERR_FILE_NOT_FOUND error detected
+      ✅ Deposit appears in Profile history: 20 USDT, Status: Pending, Date: 13 Aug 2026, 10:39 AM
+      ✅ Firestore deposit record created successfully
+      
+      CONCLUSION:
+      The deposit upload flow is WORKING CORRECTLY. The previous ERR_FILE_NOT_FOUND was NOT a bug in the app,
+      but a Playwright headless testing artifact that only occurs with small files (<500KB). The app's compression
+      logic (skip compression for <500KB, compress for >500KB) is working as designed. When files >500KB are used,
+      they are compressed to in-memory blobs that upload reliably to Firebase Storage, and the full deposit flow
+      (upload → Firestore record creation → display in Profile) works perfectly.
+      
+      RECOMMENDATION FOR FUTURE TESTING:
+      Always use test images >500KB (ideally 700KB-1.5MB) when testing file uploads in headless Playwright to avoid
+      this artifact. The app itself requires no changes.
+
 
