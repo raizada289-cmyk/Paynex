@@ -73,14 +73,14 @@ const Footer = () => {
                 support@paynex.co
               </a>
               <a
-                href="https://t.me/paynex_support"
+                href="https://t.me/Paynex_Live"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 text-slate-400 hover:text-white text-sm transition-colors"
                 data-testid="footer-telegram"
               >
                 <MessageCircle size={16} />
-                @paynex_support
+                @Paynex_Live
               </a>
               <p className="text-slate-500 text-xs mt-4">
                 Our support team is available 24/7.

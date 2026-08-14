@@ -63,7 +63,7 @@ const AboutSupport = () => {
               </motion.a>
 
               <motion.a
-                href="https://t.me/paynex_support"
+                href="https://t.me/Paynex_Live"
                 target="_blank"
                 rel="noopener noreferrer"
                 whileHover={{ scale: 1.05 }}
@@ -74,7 +74,7 @@ const AboutSupport = () => {
                   <MessageCircle className="text-blue-500" size={24} />
                 </div>
                 <h3 className="text-white font-semibold mb-2">Telegram</h3>
-                <p className="text-slate-400 text-sm">@paynex_support</p>
+                <p className="text-slate-400 text-sm">@Paynex_Live</p>
               </motion.a>
             </div>
           </motion.div>

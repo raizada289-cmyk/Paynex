@@ -3,6 +3,7 @@ import '@/App.css';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import SimpleNavbar from './components/SimpleNavbar';
 import IndependenceDayIntro from './components/IndependenceDayIntro';
+import ScrollToTop from './components/ScrollToTop';
 import Footer from './components/Footer';
 import DraggableChat from './components/DraggableChat';
 import NotificationBanner from './components/NotificationBanner';
@@ -41,6 +42,7 @@ const AdminRoute = ({ children }) => {
 function AppRoutes() {
   return (
     <>
+      <ScrollToTop />
       <SimpleNavbar />
       <Routes>
         <Route path="/" element={<ProtectedRoute><ImprovedHomepage /></ProtectedRoute>} />

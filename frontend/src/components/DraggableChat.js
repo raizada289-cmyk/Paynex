@@ -3,7 +3,7 @@ import { MessageCircle, X, Send, Maximize2, Minimize2, ExternalLink } from 'luci
 import { motion, AnimatePresence } from 'framer-motion';
 import { getChatMessages, addChatMessage } from '../utils/storage';
 
-const SUPPORT_URL = process.env.REACT_APP_SUPPORT_URL || 'https://t.me/paynex_support';
+const SUPPORT_URL = process.env.REACT_APP_SUPPORT_URL || 'https://t.me/Paynex_Live';
 
 // Smart, human-like reply engine with flexible keyword matching (English only)
 const getSmartReply = (raw) => {

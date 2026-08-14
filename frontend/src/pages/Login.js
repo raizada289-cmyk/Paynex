@@ -222,7 +222,7 @@ const Login = () => {
             >
               <p className="text-slate-300 text-sm mb-2">Forgot password?</p>
               <a
-                href={process.env.REACT_APP_SUPPORT_URL || "https://t.me/paynex_support"}
+                href={process.env.REACT_APP_SUPPORT_URL || "https://t.me/Paynex_Live"}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors inline-flex items-center gap-1"
