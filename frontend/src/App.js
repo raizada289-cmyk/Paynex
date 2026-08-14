@@ -2,6 +2,7 @@ import React from 'react';
 import '@/App.css';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import SimpleNavbar from './components/SimpleNavbar';
+import IndependenceDayIntro from './components/IndependenceDayIntro';
 import Footer from './components/Footer';
 import DraggableChat from './components/DraggableChat';
 import NotificationBanner from './components/NotificationBanner';
@@ -63,6 +64,7 @@ function AppRoutes() {
 function App() {
   return (
     <div className="App">
+      <IndependenceDayIntro />
       <BrowserRouter>
         <AuthProvider>
           <NotificationProvider>

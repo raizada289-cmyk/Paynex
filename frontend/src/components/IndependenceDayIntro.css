@@ -1,0 +1,172 @@
+/* ============================================================
+   Independence Day cinematic opening overlay (TEMPORARY)
+   Fully self-contained. Does not affect any existing styles.
+   ============================================================ */
+
+.pnx-indep-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, #0c1c40 0%, #071127 46%, #03060f 100%);
+  opacity: 1;
+  transition: opacity 0.6s ease;
+  pointer-events: auto;
+}
+.pnx-indep-overlay.pnx-exit {
+  opacity: 0;
+}
+
+.pnx-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%);
+  pointer-events: none;
+}
+
+/* ---------- Flowing tricolor ribbon ---------- */
+.pnx-ribbon-wrap {
+  position: absolute;
+  inset: 0;
+  animation: pnxRibbonDim 1s ease 2s forwards;
+}
+@keyframes pnxRibbonDim {
+  to { opacity: 0.25; }
+}
+
+.pnx-ribbon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  transform-origin: center;
+  animation: pnxWave 3s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 10px rgba(255,255,255,0.18));
+}
+@keyframes pnxWave {
+  0%   { transform: translateY(0) skewY(0deg); }
+  100% { transform: translateY(-10px) skewY(-1.1deg); }
+}
+
+.pnx-band {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: pnxDraw 2.05s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+}
+.pnx-saffron { stroke: #FF9933; }
+.pnx-white   { stroke: #FFFFFF; }
+.pnx-green   { stroke: #138808; }
+@keyframes pnxDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* ---------- Aircraft ---------- */
+.pnx-plane {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: clamp(84px, 13vw, 172px);
+  will-change: transform, opacity;
+  filter: drop-shadow(0 0 10px rgba(255,255,255,0.55));
+  animation: pnxFly 2s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+}
+@keyframes pnxFly {
+  0%   { transform: translate(-14vw, 9vh) rotate(-30deg) scale(0.82); opacity: 0; }
+  12%  { opacity: 1; }
+  88%  { opacity: 1; }
+  100% { transform: translate(103vw, -106vh) rotate(-30deg) scale(1.08); opacity: 0; }
+}
+
+/* ---------- Particles ---------- */
+.pnx-particle {
+  position: absolute;
+  border-radius: 999px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: pnxFloat;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+  pointer-events: none;
+}
+@keyframes pnxFloat {
+  0%   { transform: translateY(6px) scale(0.6); opacity: 0; }
+  25%  { opacity: 0.75; }
+  100% { transform: translateY(-70px) scale(1); opacity: 0; }
+}
+
+/* ---------- Centered text ---------- */
+.pnx-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 22px;
+  opacity: 0;
+  transform: translateY(18px) scale(0.98);
+  animation: pnxTextIn 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 1.6s forwards;
+  pointer-events: none;
+}
+@keyframes pnxTextIn {
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.pnx-chakra {
+  width: clamp(38px, 7vw, 52px);
+  height: clamp(38px, 7vw, 52px);
+  margin-bottom: 14px;
+  animation: pnxSpin 14s linear infinite;
+  opacity: 0.9;
+}
+@keyframes pnxSpin {
+  to { transform: rotate(360deg); }
+}
+
+.pnx-title {
+  margin: 0;
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-weight: 800;
+  line-height: 1.1;
+  font-size: clamp(1.55rem, 6.2vw, 3.4rem);
+  letter-spacing: 0.4px;
+  background: linear-gradient(90deg, #FF9933 0%, #ffffff 50%, #138808 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 2px 14px rgba(0,0,0,0.35));
+}
+
+.pnx-sub {
+  margin-top: 10px;
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: clamp(0.95rem, 3.2vw, 1.5rem);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #e2e8f0;
+}
+
+.pnx-greet {
+  margin-top: 18px;
+  font-family: 'Inter', sans-serif;
+  font-size: clamp(0.8rem, 2.6vw, 1.05rem);
+  color: #9fb2cc;
+  max-width: 620px;
+}
+
+/* Accessibility: soften motion for users who request it */
+@media (prefers-reduced-motion: reduce) {
+  .pnx-ribbon { animation: none; }
+  .pnx-plane { animation-duration: 1.4s; }
+  .pnx-particle { animation: none; }
+  .pnx-chakra { animation: none; }
+  .pnx-text { animation-delay: 0.6s; }
+}
