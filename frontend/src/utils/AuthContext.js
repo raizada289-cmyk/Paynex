@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import { getUser as getStoredUser, saveUser as storeUser, clearUser as clearStoredUser, clearAllData } from '../utils/storage';
 import { auth } from '../lib/firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { ensureUserProfile } from '../services/firebaseService';
+import { ensureUserProfile, createReferralCode } from '../services/firebaseService';
 import { initPushNotifications } from '../utils/notifications';
 
 const AuthContext = createContext(null);
@@ -29,6 +29,13 @@ export const AuthProvider = ({ children }) => {
             };
             storeUser(userData);
             setUser(userData);
+            // Self-heal: if this existing user has a genuine referral/user ID but
+            // their public referral_codes/{userId} mapping is missing, create ONLY
+            // the missing mapping. createReferralCode is idempotent and never
+            // overwrites an existing code (its own or anyone else's).
+            if (result.data?.userId) {
+              createReferralCode(fbUser.uid, result.data.userId);
+            }
             // Best-effort push notification registration (no-op if not configured)
             initPushNotifications(fbUser.uid);
           }

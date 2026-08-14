@@ -22,15 +22,24 @@ import { db } from '../lib/firebase';
 // USER OPERATIONS
 // ============================================
 
-export const createUser = async (uid, userData) => {
+export const createUser = async (uid, userData, options = {}) => {
   try {
     const userRef = doc(db, 'users', uid);
-    await setDoc(userRef, {
+
+    // One-time referral signup bonus. Security rules allow a normal user to set
+    // balanceUsdt ONLY at document creation (never on update), so crediting the
+    // bonus here is inherently EXACTLY-ONCE and cannot be re-triggered by a page
+    // refresh, a retry, or a session restore (the profile is created only once).
+    const bonusUsdt = (options.signupBonusUsdt && options.signupBonusUsdt > 0)
+      ? parseFloat(Number(options.signupBonusUsdt).toFixed(4))
+      : 0;
+
+    const profile = {
       uid: uid,
       name: userData.name || '',
       email: userData.email || '',
       userId: userData.userId || '',
-      balanceUsdt: 0,
+      balanceUsdt: bonusUsdt,
       totalDepositsUsdt: 0,
       totalWithdrawalsUsdt: 0,
       isAdmin: false,
@@ -39,7 +48,17 @@ export const createUser = async (uid, userData) => {
       withdrawalAccounts: [],
       createdAt: serverTimestamp(),
       lastLogin: serverTimestamp()
-    });
+    };
+
+    if (bonusUsdt > 0) {
+      // Server-controlled markers proving the bonus was granted (idempotency record).
+      profile.referralBonusCredited = true;
+      profile.referralBonusUsdt = bonusUsdt;
+      if (options.referrerUid) profile.referredBy = options.referrerUid;
+      if (options.referrerUserId) profile.referredByCode = options.referrerUserId;
+    }
+
+    await setDoc(userRef, profile);
     return { success: true };
   } catch (error) {
     console.error('Create user error:', error);

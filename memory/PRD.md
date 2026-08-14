@@ -33,5 +33,13 @@
 - /app/tests/e2e_flow_test.js (requires admin auth for approval steps)
 - /app/tests/stability_test.js (requires admin auth for approval steps)
 
+## Referral System (restored on main-6)
+- [x] Referral code per user (referral_codes/{userId} -> uid), public read for pre-auth verify
+- [x] Self-heal: AuthContext creates missing referral_codes mapping on login (idempotent, never overwrites)
+- [x] Register: ?ref= link + manual code + Verify (real Firestore lookup); "Referral code verified" / "Invalid referral code"
+- [x] 1 USDT signup bonus: credited at user-doc creation ONLY (exactly-once by construction; markers referralBonusCredited/referralBonusUsdt/referredBy/referredByCode)
+- [x] 25% commission on EVERY approved deposit, idempotent via referral_commissions/{depositId}
+- [x] Referral Dashboard (Profile) + Admin referrals tab, real-time (onSnapshot)
+
 ## Admin: raizada289@gmail.com
 ## Rate: 106 INR = 1 USDT

@@ -4,6 +4,7 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, ArrowLeft, User, Loader2, AlertCircle, CheckCircle, Eye, EyeOff, Gift } from 'lucide-react';
 import { generateUserId } from '../utils/storage';
 import { useAuth } from '../utils/AuthContext';
+import { useToast } from '../components/ToastProvider';
 import { auth } from '../lib/firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { createUser, createReferralCode, resolveReferralCode, createReferralRelationship } from '../services/firebaseService';
@@ -11,8 +12,9 @@ import { createUser, createReferralCode, resolveReferralCode, createReferralRela
 const Register = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
+  const toast = useToast();
   const [searchParams] = useSearchParams();
-  const refCode = (searchParams.get('ref') || '').trim();
+  const refCode = (searchParams.get('ref') || '').trim().toUpperCase();
 
   const [step, setStep] = useState(1);
   const [name, setName] = useState('');
@@ -94,36 +96,53 @@ const Register = () => {
       const fbUser = userCredential.user;
       const userId = generateUserId();
 
-      const result = await createUser(fbUser.uid, {
-        name: name.trim(),
-        email: fbUser.email,
-        userId
-      });
+      // ---- Resolve the referrer BEFORE creating the profile ----
+      // Normalize the code consistently (trim + uppercase). The exact same logic is
+      // used whether the code came from the referral link (?ref=) or was typed and
+      // verified manually. A code is valid ONLY if it maps to a real existing user
+      // (via the real referral_codes/{CODE} document) and is not the user's own code.
+      const enteredCode = (referralInput || '').trim().toUpperCase();
+      let validReferrer = null;
+      if (enteredCode && enteredCode !== userId) {
+        try {
+          const referrer = (refReferrer && (refReferrer.userId || '').toUpperCase() === enteredCode)
+            ? refReferrer
+            : await resolveReferralCode(enteredCode);
+          if (referrer && referrer.uid && referrer.uid !== fbUser.uid) {
+            validReferrer = referrer;
+          }
+        } catch (resolveErr) {
+          console.warn('Referral resolve skipped:', resolveErr.message);
+        }
+      }
+      const hasValidReferral = !!validReferrer;
+
+      // Create the profile. When referred by a VALID code, credit the one-time 1 USDT
+      // signup bonus at creation (exactly-once by construction — see createUser).
+      const result = await createUser(
+        fbUser.uid,
+        { name: name.trim(), email: fbUser.email, userId },
+        hasValidReferral
+          ? { signupBonusUsdt: 1, referrerUid: validReferrer.uid, referrerUserId: validReferrer.userId }
+          : {}
+      );
 
       if (!result.success) {
         throw new Error(result.error || 'Failed to create user profile');
       }
 
       // ---- Referral tracking (best-effort; never blocks signup) ----
-      // Uses the referral code from the input (prefilled from ?ref= OR typed manually),
-      // so link-based and manually-verified codes create the EXACT SAME relationship.
       try {
         // Register this user's own referral code so they can refer others
         await createReferralCode(fbUser.uid, userId);
 
-        const enteredCode = (referralInput || '').trim();
-        if (enteredCode && enteredCode !== userId) {
-          // Reuse the already-verified referrer if it matches; else resolve now
-          const referrer = (refReferrer && refReferrer.userId === enteredCode)
-            ? refReferrer
-            : await resolveReferralCode(enteredCode);
-          // Prevent self-referral (rules also enforce referrerUid != own uid)
-          if (referrer && referrer.uid && referrer.uid !== fbUser.uid) {
-            await createReferralRelationship(
-              { uid: fbUser.uid, userId, name: name.trim() },
-              { uid: referrer.uid, userId: referrer.userId }
-            );
-          }
+        // Record the referrer -> referred relationship exactly once. Identical for
+        // both link-based and manually-verified codes.
+        if (hasValidReferral) {
+          await createReferralRelationship(
+            { uid: fbUser.uid, userId, name: name.trim() },
+            { uid: validReferrer.uid, userId: validReferrer.userId }
+          );
         }
       } catch (refErr) {
         console.warn('Referral setup skipped:', refErr.message);
@@ -134,11 +153,14 @@ const Register = () => {
         email: fbUser.email,
         name: name.trim(),
         userId,
-        balanceUsdt: 0,
+        balanceUsdt: hasValidReferral ? 1 : 0,
         isAuthenticated: true
       };
 
       login(userData);
+      if (hasValidReferral) {
+        toast.success('Referral bonus: 1 USDT credited to your balance.');
+      }
       navigate('/');
     } catch (err) {
       console.error('Registration error:', err);
@@ -271,7 +293,7 @@ const Register = () => {
                     )}
                     {refStatus === 'valid' && (
                       <p className="text-green-400 text-xs mt-1.5 flex items-center gap-1" data-testid="referral-valid">
-                        <CheckCircle size={12} /> Valid code{refReferrer?.userId ? ` — referred by ${refReferrer.userId}` : ''}
+                        <CheckCircle size={12} /> Referral code verified{refReferrer?.userId ? ` — referred by ${refReferrer.userId}` : ''}
                       </p>
                     )}
                     {refStatus === 'invalid' && (
