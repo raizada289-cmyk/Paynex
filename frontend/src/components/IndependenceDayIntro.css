@@ -1,6 +1,12 @@
 /* ============================================================
-   Independence Day cinematic opening overlay (TEMPORARY)
-   Fully self-contained. Does not affect any existing styles.
+   Premium Independence Day cinematic intro (self-contained).
+   Does not affect any existing styles.
+   Timeline (from mount):
+     0.0-2.2s  Scene 1  ambiance + opening flourish
+     2.2-5.0s  Scene 2  aircraft + tricolor ribbon
+     5.2s      Scene 3  HAPPY INDEPENDENCE DAY / 80TH
+     6.6-7.4s  Scene 4  Paynex greeting + promo card
+     9.4-10s   fade out -> reveal existing site
    ============================================================ */
 
 .pnx-indep-overlay {
@@ -11,28 +17,83 @@
   background: radial-gradient(circle at 50% 42%, #0c1c40 0%, #071127 46%, #03060f 100%);
   opacity: 1;
   transition: opacity 0.6s ease;
-  pointer-events: auto;
+  font-family: 'Outfit', 'Inter', sans-serif;
 }
-.pnx-indep-overlay.pnx-exit {
-  opacity: 0;
-}
+.pnx-indep-overlay.pnx-exit { opacity: 0; }
 
 .pnx-vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%);
+  background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.6) 100%);
   pointer-events: none;
 }
 
-/* ---------- Flowing tricolor ribbon ---------- */
+/* soft cinematic lighting / parallax glows */
+.pnx-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.pnx-glow-a {
+  width: 55vmax; height: 55vmax;
+  left: -12vmax; bottom: -18vmax;
+  background: radial-gradient(circle, rgba(255,153,51,0.16), rgba(255,153,51,0) 70%);
+  animation: pnxDrift 9s ease-in-out infinite alternate;
+}
+.pnx-glow-b {
+  width: 50vmax; height: 50vmax;
+  right: -10vmax; top: -16vmax;
+  background: radial-gradient(circle, rgba(19,136,8,0.16), rgba(19,136,8,0) 70%);
+  animation: pnxDrift 11s ease-in-out infinite alternate-reverse;
+}
+@keyframes pnxDrift {
+  0%   { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(3vw, -2vh) scale(1.08); }
+}
+
+/* faint Ashoka Chakra watermark for depth */
+.pnx-chakra-bg {
+  position: absolute;
+  width: 62vmin;
+  height: 62vmin;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #93b4ff;
+  opacity: 0.05;
+  animation: pnxSpin 60s linear infinite;
+  pointer-events: none;
+}
+
+/* particles */
+.pnx-particle {
+  position: absolute;
+  border-radius: 999px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: pnxFloat;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  pointer-events: none;
+}
+@keyframes pnxFloat {
+  0%   { transform: translateY(10px) scale(0.7); opacity: 0; }
+  20%  { opacity: 0.6; }
+  80%  { opacity: 0.6; }
+  100% { transform: translateY(-70px) scale(1); opacity: 0; }
+}
+
+/* ---------- Tricolor ribbon ---------- */
 .pnx-ribbon-wrap {
   position: absolute;
   inset: 0;
-  animation: pnxRibbonDim 1s ease 2s forwards;
+  opacity: 0;
+  animation: pnxRibbonShow 0.4s ease 2.2s forwards, pnxRibbonDim 1s ease 5s forwards;
 }
-@keyframes pnxRibbonDim {
-  to { opacity: 0.25; }
-}
+@keyframes pnxRibbonShow { to { opacity: 1; } }
+@keyframes pnxRibbonDim { to { opacity: 0.22; } }
 
 .pnx-ribbon {
   position: absolute;
@@ -41,12 +102,12 @@
   height: 100%;
   will-change: transform;
   transform-origin: center;
-  animation: pnxWave 3s ease-in-out infinite alternate;
-  filter: drop-shadow(0 0 10px rgba(255,255,255,0.18));
+  animation: pnxWave 3.2s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 12px rgba(255,255,255,0.18));
 }
 @keyframes pnxWave {
   0%   { transform: translateY(0) skewY(0deg); }
-  100% { transform: translateY(-10px) skewY(-1.1deg); }
+  100% { transform: translateY(-12px) skewY(-1.1deg); }
 }
 
 .pnx-band {
@@ -55,118 +116,227 @@
   stroke-linejoin: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: pnxDraw 2.05s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+  animation: pnxDraw 2.8s cubic-bezier(0.45, 0.05, 0.35, 1) 2.2s forwards;
 }
 .pnx-saffron { stroke: #FF9933; }
 .pnx-white   { stroke: #FFFFFF; }
 .pnx-green   { stroke: #138808; }
-@keyframes pnxDraw {
-  to { stroke-dashoffset: 0; }
-}
+@keyframes pnxDraw { to { stroke-dashoffset: 0; } }
 
 /* ---------- Aircraft ---------- */
 .pnx-plane {
   position: absolute;
   left: 0;
   bottom: 0;
-  width: clamp(84px, 13vw, 172px);
-  will-change: transform, opacity;
-  filter: drop-shadow(0 0 10px rgba(255,255,255,0.55));
-  animation: pnxFly 2s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
-}
-@keyframes pnxFly {
-  0%   { transform: translate(-14vw, 9vh) rotate(-30deg) scale(0.82); opacity: 0; }
-  12%  { opacity: 1; }
-  88%  { opacity: 1; }
-  100% { transform: translate(103vw, -106vh) rotate(-30deg) scale(1.08); opacity: 0; }
-}
-
-/* ---------- Particles ---------- */
-.pnx-particle {
-  position: absolute;
-  border-radius: 999px;
+  width: clamp(78px, 12vw, 168px);
   opacity: 0;
   will-change: transform, opacity;
-  animation-name: pnxFloat;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: 1;
-  animation-fill-mode: forwards;
-  pointer-events: none;
+  filter: drop-shadow(-16px 12px 6px rgba(255,255,255,0.10)) drop-shadow(0 0 10px rgba(255,255,255,0.5));
+  animation: pnxFly 2.8s cubic-bezier(0.42, 0.02, 0.38, 1) 2.2s forwards;
 }
-@keyframes pnxFloat {
-  0%   { transform: translateY(6px) scale(0.6); opacity: 0; }
-  25%  { opacity: 0.75; }
-  100% { transform: translateY(-70px) scale(1); opacity: 0; }
+@keyframes pnxFly {
+  0%   { transform: translate(-16vw, 10vh) rotate(-30deg) scale(0.8); opacity: 0; }
+  12%  { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translate(104vw, -108vh) rotate(-30deg) scale(1.1); opacity: 0; }
 }
+.pnx-trail { filter: blur(2px); }
 
-/* ---------- Centered text ---------- */
-.pnx-text {
+/* ---------- Opening flourish (Scene 1) ---------- */
+.pnx-flourish {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 0 22px;
+  padding: 0 24px;
+  color: #cbd8f0;
+  font-size: clamp(0.95rem, 2.6vw, 1.4rem);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  font-weight: 500;
   opacity: 0;
-  transform: translateY(18px) scale(0.98);
-  animation: pnxTextIn 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 1.6s forwards;
+  animation: pnxFlourish 2.4s ease forwards;
   pointer-events: none;
 }
-@keyframes pnxTextIn {
-  to { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes pnxFlourish {
+  0%   { opacity: 0; transform: translateY(10px); letter-spacing: 6px; }
+  20%  { opacity: 0.9; transform: translateY(0); }
+  70%  { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+
+/* ---------- Main + Paynex message ---------- */
+.pnx-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  pointer-events: none;
+}
+.pnx-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 640px;
+  width: 100%;
 }
 
 .pnx-chakra {
-  width: clamp(38px, 7vw, 52px);
-  height: clamp(38px, 7vw, 52px);
-  margin-bottom: 14px;
-  animation: pnxSpin 14s linear infinite;
-  opacity: 0.9;
-}
-@keyframes pnxSpin {
-  to { transform: rotate(360deg); }
+  width: clamp(34px, 6vw, 48px);
+  height: clamp(34px, 6vw, 48px);
+  margin-bottom: 12px;
+  color: #93b4ff;
+  opacity: 0;
+  animation: pnxSpin 14s linear infinite, pnxReveal 0.7s ease 5s forwards;
 }
 
 .pnx-title {
   margin: 0;
-  font-family: 'Outfit', 'Inter', sans-serif;
   font-weight: 800;
-  line-height: 1.1;
-  font-size: clamp(1.55rem, 6.2vw, 3.4rem);
+  line-height: 1.12;
+  font-size: clamp(1.5rem, 5.6vw, 3.1rem);
   letter-spacing: 0.4px;
   background: linear-gradient(90deg, #FF9933 0%, #ffffff 50%, #138808 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  filter: drop-shadow(0 2px 14px rgba(0,0,0,0.35));
+  filter: drop-shadow(0 0 18px rgba(255,255,255,0.12));
+  opacity: 0;
+  transform: translateY(16px);
+  animation: pnxReveal 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 5.2s forwards;
 }
 
 .pnx-sub {
   margin-top: 10px;
-  font-family: 'Outfit', 'Inter', sans-serif;
   font-weight: 600;
-  font-size: clamp(0.95rem, 3.2vw, 1.5rem);
-  letter-spacing: 3px;
+  font-size: clamp(0.9rem, 3vw, 1.4rem);
+  letter-spacing: 4px;
   text-transform: uppercase;
   color: #e2e8f0;
+  opacity: 0;
+  transform: translateY(14px);
+  animation: pnxReveal 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 5.7s forwards;
 }
 
 .pnx-greet {
   margin-top: 18px;
   font-family: 'Inter', sans-serif;
-  font-size: clamp(0.8rem, 2.6vw, 1.05rem);
-  color: #9fb2cc;
-  max-width: 620px;
+  font-size: clamp(0.82rem, 2.5vw, 1.08rem);
+  color: #aebfd6;
+  max-width: 560px;
+  opacity: 0;
+  transform: translateY(14px);
+  animation: pnxReveal 0.8s ease 6.6s forwards;
 }
 
-/* Accessibility: soften motion for users who request it */
+/* ---------- Promo card (Scene 4) ---------- */
+.pnx-promo {
+  position: relative;
+  margin-top: 22px;
+  width: min(460px, 92vw);
+  background: linear-gradient(180deg, rgba(17,27,52,0.85), rgba(9,15,32,0.85));
+  border: 1px solid rgba(148,163,184,0.22);
+  border-radius: 16px;
+  padding: 20px 22px 18px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+  opacity: 0;
+  transform: translateY(18px) scale(0.98);
+  animation: pnxReveal 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) 7.4s forwards;
+  backdrop-filter: blur(4px);
+}
+.pnx-promo-accent {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #FF9933 0%, #FF9933 33%, #ffffff 33%, #ffffff 66%, #138808 66%, #138808 100%);
+  opacity: 0.9;
+}
+.pnx-promo-title {
+  font-weight: 700;
+  font-size: clamp(1rem, 3vw, 1.2rem);
+  color: #ffffff;
+  margin-bottom: 12px;
+}
+.pnx-promo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(34,197,94,0.10);
+  border: 1px solid rgba(34,197,94,0.35);
+  color: #4ade80;
+  font-weight: 600;
+  font-size: clamp(0.72rem, 2.1vw, 0.86rem);
+}
+.pnx-promo-text {
+  margin-top: 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: clamp(0.72rem, 2.1vw, 0.9rem);
+  color: #9fb2cc;
+  line-height: 1.5;
+}
+
+@keyframes pnxReveal {
+  to { opacity: 1; transform: none; }
+}
+@keyframes pnxSpin { to { transform: rotate(360deg); } }
+
+/* ---------- Skip button ---------- */
+.pnx-skip {
+  position: absolute;
+  right: clamp(14px, 3vw, 30px);
+  bottom: clamp(14px, 3vw, 30px);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: clamp(0.8rem, 2.2vw, 0.95rem);
+  font-weight: 600;
+  color: #e6edfa;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.22);
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+  animation: pnxSkipIn 0.5s ease 0.6s both;
+}
+.pnx-skip:hover {
+  background: rgba(255,255,255,0.14);
+  border-color: rgba(255,255,255,0.5);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+}
+.pnx-skip .pnx-skip-arrow {
+  transition: transform 0.25s ease;
+}
+.pnx-skip:hover .pnx-skip-arrow {
+  transform: translateX(4px);
+}
+@keyframes pnxSkipIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 640px) {
+  .pnx-title { letter-spacing: 0.2px; }
+  .pnx-sub { letter-spacing: 3px; }
+  .pnx-promo { padding: 16px 16px 14px; margin-top: 18px; }
+  .pnx-flourish { letter-spacing: 2px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pnx-ribbon { animation: none; }
-  .pnx-plane { animation-duration: 1.4s; }
-  .pnx-particle { animation: none; }
-  .pnx-chakra { animation: none; }
-  .pnx-text { animation-delay: 0.6s; }
+  .pnx-glow, .pnx-chakra-bg, .pnx-particle, .pnx-ribbon { animation: none; }
+  .pnx-plane { animation-duration: 1.8s; }
 }

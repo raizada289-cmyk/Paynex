@@ -4,6 +4,7 @@ import { ArrowRight, Shield, CheckCircle, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { generateRecentWithdrawals } from '../utils/mockData';
 import RatesUpdatedStamp from '../components/RatesUpdatedStamp';
+import IndependenceAccents from '../components/IndependenceAccents';
 
 const RATES = {
   UPI: 115,
@@ -144,8 +145,9 @@ const ImprovedHomepage = () => {
   };
 
   return (
-    <div className="min-h-screen pb-24 bg-slate-950">
-      <div className="max-w-7xl mx-auto px-4 py-16 sm:px-6 lg:px-8">
+    <div className="min-h-screen pb-24 bg-slate-950 relative overflow-hidden">
+      <IndependenceAccents />
+      <div className="max-w-7xl mx-auto px-4 py-16 sm:px-6 lg:px-8 relative z-10">
         {/* Hero Section */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -165,6 +167,7 @@ const ImprovedHomepage = () => {
           <div className="inline-flex items-center gap-2 bg-green-500/10 border border-green-500/30 px-4 py-2 rounded-full">
             <Shield className="text-green-400" size={16} />
             <span className="text-green-400 text-sm font-medium">30 Days Anti-Freezing Protection Guarantee</span>
+            <span className="text-sm" aria-hidden="true">🇮🇳</span>
           </div>
         </motion.div>
 
