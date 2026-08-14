@@ -993,8 +993,13 @@ export const createReferralRelationship = async (referred, referrer) => {
     if (!referred?.uid || !referrer?.uid) return { success: false };
     if (referred.uid === referrer.uid) return { success: false, error: 'self-referral' };
     const relRef = doc(db, 'referrals', referred.uid);
-    const existing = await getDoc(relRef);
-    if (existing.exists()) return { success: true }; // already referred, immutable
+    // IMPORTANT: Do NOT getDoc() this reference before creating it.
+    // The referrals READ rule dereferences `resource.data.referrerUid`, which ERRORS
+    // (→ permission-denied) when the document does not exist yet. That thrown error was
+    // aborting relationship creation, so the referrer's dashboard never saw the new user.
+    // The doc id IS the referred user's uid, so it is created exactly once at signup;
+    // no-overwrite / immutability is still enforced by the Firestore security rules
+    // (the referred user cannot change the referrer link or any financial totals).
     await setDoc(relRef, {
       referrerUid: referrer.uid,
       referrerUserId: referrer.userId || '',
