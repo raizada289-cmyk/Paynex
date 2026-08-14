@@ -15,48 +15,81 @@ const SESSION_KEY = 'pnx_indep_intro_v2';
 const RIBBON_PATH =
   'M -60 1020 C 180 860, 150 700, 380 600 C 560 525, 620 380, 760 300 C 880 232, 900 100, 1080 -40';
 
-// Short, cinematic aircraft fly-by whoosh via the Web Audio API.
-// No external asset. Noticeable but not loud. Silent no-op if blocked.
-function playWhoosh() {
+// Realistic, SOFT "distant passenger aircraft flying overhead" sound, built with
+// the Web Audio API (no external asset). It begins very faint as the jet appears,
+// swells gradually to a soft natural peak as it nears the middle of the screen,
+// then recedes and fades out as it exits — matching the aircraft animation.
+// Muffled (low-pass) when distant, slightly brighter at the closest point.
+// Not a rocket/whoosh/fighter jet. Silent no-op if autoplay is blocked.
+function playAircraftFlyover() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = new AC();
     if (ctx.state === 'suspended') { ctx.resume().catch(() => {}); }
 
-    const dur = 0.9;
+    const dur = 3.8; // faint start -> soft peak mid -> smooth fade after exit
+    const now = ctx.currentTime;
+
+    // Brown noise -> soft low engine rumble (not hiss, not a sharp whoosh).
     const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
     const data = buffer.getChannelData(0);
+    let last = 0;
     for (let i = 0; i < data.length; i++) {
-      const t = i / data.length;
-      // amplitude swells then fades -> a passing fly-by feel
-      const env = Math.sin(Math.PI * t);
-      data[i] = (Math.random() * 2 - 1) * env;
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02;
+      data[i] = last * 3.2;
     }
 
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
 
-    const band = ctx.createBiquadFilter();
-    band.type = 'bandpass';
-    band.Q.value = 0.9;
+    // High-pass trims sub-bass so it never feels like a rocket/explosion.
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 90;
 
-    const now = ctx.currentTime;
-    band.frequency.setValueAtTime(320, now);
-    band.frequency.exponentialRampToValueAtTime(1800, now + 0.42);
-    band.frequency.exponentialRampToValueAtTime(280, now + dur);
+    // Low-pass emulates distance: muffled far away, a touch brighter overhead.
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.5;
+    lp.frequency.setValueAtTime(320, now);
+    lp.frequency.linearRampToValueAtTime(950, now + dur * 0.45);
+    lp.frequency.linearRampToValueAtTime(1050, now + dur * 0.55);
+    lp.frequency.linearRampToValueAtTime(300, now + dur);
 
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.09, now + 0.22); // noticeable, not loud
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    // Volume envelope: very soft onset (no spike), gradual rise, soft peak at the
+    // middle, gradual fall, smooth fade-out. Peak kept low so it sits underneath
+    // the greeting/ambience.
+    const peak = 0.055;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(peak * 0.5, now + dur * 0.30);
+    g.gain.linearRampToValueAtTime(peak, now + dur * 0.50);
+    g.gain.linearRampToValueAtTime(peak * 0.45, now + dur * 0.75);
+    g.gain.linearRampToValueAtTime(0.0001, now + dur);
 
-    noise.connect(band);
-    band.connect(gain);
-    gain.connect(ctx.destination);
-    noise.start(now);
-    noise.stop(now + dur);
-    noise.onended = () => { try { ctx.close(); } catch (e) { /* noop */ } };
+    // Very subtle undulation for a natural "passing overhead" feel (~1%).
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.7;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.012;
+    const tremolo = ctx.createGain();
+    tremolo.gain.value = 1;
+    lfo.connect(lfoGain);
+    lfoGain.connect(tremolo.gain);
+
+    src.connect(hp);
+    hp.connect(lp);
+    lp.connect(tremolo);
+    tremolo.connect(g);
+    g.connect(ctx.destination);
+
+    lfo.start(now);
+    src.start(now);
+    src.stop(now + dur);
+    lfo.stop(now + dur);
+    src.onended = () => { try { ctx.close(); } catch (e) { /* noop */ } };
   } catch (e) {
     /* audio blocked -> continue silently */
   }
@@ -114,7 +147,7 @@ export default function IndependenceDayIntro() {
     if (!show) return undefined;
     try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) { /* noop */ }
 
-    const whoosh = setTimeout(() => playWhoosh(), 2200); // synced with aircraft entry
+    const whoosh = setTimeout(() => playAircraftFlyover(), 2000); // begins faintly just before the aircraft is visible
     const startExit = setTimeout(() => setExit(true), 9400);
     const remove = setTimeout(() => setShow(false), 10000);
 
